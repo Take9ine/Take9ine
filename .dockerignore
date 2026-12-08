@@ -1,0 +1,12 @@
+.env
+.env.*
+vendor/
+.git/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+config/*.local.php
+*.log

@@ -63,3 +63,7 @@ accounts; do not expose or commit those credentials.
 - Keep secrets and local configuration files out of source control. The
   repository's `.gitignore` excludes common credential files and local
   artifacts.
+- For Docker deployments, provide database and Gmail credentials through the
+  hosting platform's protected runtime environment variables. Do not put
+  secrets in the Dockerfile, build arguments, or image; `.dockerignore` keeps
+  local environment files and credentials out of the build context.
