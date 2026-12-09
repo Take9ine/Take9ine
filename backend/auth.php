@@ -3,9 +3,6 @@ require_once dirname(__DIR__) . '/config/bootstrap.php';
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store, private');
-header('X-Content-Type-Options: nosniff');
-header('X-Frame-Options: DENY');
-header('Referrer-Policy: strict-origin-when-cross-origin');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -17,6 +14,24 @@ function authPostString(string $key): ?string
 {
     $value = $_POST[$key] ?? null;
     return is_string($value) ? $value : null;
+}
+
+function authPostEmail(string $key): ?string
+{
+    $value = authPostString($key);
+    if ($value === null) {
+        return null;
+    }
+
+    $email = strtolower(trim($value));
+    if (
+        mb_strlen($email, 'UTF-8') > 254 ||
+        filter_var($email, FILTER_VALIDATE_EMAIL) === false
+    ) {
+        return null;
+    }
+
+    return $email;
 }
 
 function startAuthSession(): void
@@ -72,11 +87,8 @@ try {
 
 // --- ACTION: REQUEST PASSWORD RESET ---
 if ($action === 'request_password_reset') {
-    $emailInput = $_POST['email'] ?? '';
-    $email = is_string($emailInput)
-        ? filter_var(trim($emailInput), FILTER_VALIDATE_EMAIL)
-        : false;
-    if (!$email) {
+    $email = authPostEmail('email');
+    if ($email === null) {
         respondAuthJson(400, [
             'status' => 'error',
             'message' => 'Enter a valid email address.'
@@ -220,17 +232,14 @@ if ($action === 'request_password_reset') {
 
 // --- ACTION: RESET PASSWORD ---
 if ($action === 'reset_password') {
-    $emailInput = $_POST['email'] ?? '';
-    $email = is_string($emailInput)
-        ? filter_var(trim($emailInput), FILTER_VALIDATE_EMAIL)
-        : false;
+    $email = authPostEmail('email');
     $challengeId = $_POST['challenge_id'] ?? '';
     $resetCode = $_POST['reset_code'] ?? '';
     $password = $_POST['password'] ?? '';
     $passwordConfirmation = $_POST['confirm_password'] ?? '';
 
     if (
-        !$email ||
+        $email === null ||
         !is_string($challengeId) ||
         strlen($challengeId) !== 64 ||
         !preg_match('/^[a-f0-9]{64}$/', $challengeId) ||
@@ -244,7 +253,7 @@ if ($action === 'reset_password') {
     ) {
         respondAuthJson(400, [
             'status' => 'error',
-            'message' => 'Enter a valid reset code and matching password of 6 to 72 characters.'
+            'message' => 'Enter a valid reset code and matching password of 6 to 72 UTF-8 bytes.'
         ]);
     }
 
@@ -366,20 +375,16 @@ if ($action === 'reset_password') {
 // --- ACTION 1: CREATE ACCOUNT ---
 if ($action === 'register') {
     $fullNameInput = authPostString('full_name');
-    $emailInput = authPostString('email');
+    $email = authPostEmail('email');
     $phoneInput = authPostString('phone');
     $password = authPostString('password');
     $fullName = $fullNameInput !== null ? trim($fullNameInput) : '';
-    $email = $emailInput !== null
-        ? filter_var(trim($emailInput), FILTER_VALIDATE_EMAIL)
-        : false;
     $phone = $phoneInput !== null ? trim($phoneInput) : '';
 
     if (
         !$fullName ||
         mb_strlen($fullName, 'UTF-8') > 100 ||
-        !$email ||
-        mb_strlen($email, 'UTF-8') > 254 ||
+        $email === null ||
         !$phone ||
         mb_strlen($phone, 'UTF-8') > 20 ||
         $password === null ||
@@ -421,13 +426,10 @@ if ($action === 'register') {
 
 // --- ACTION 2: LOGIN ---
 if ($action === 'login') {
-    $emailInput = authPostString('email');
-    $email = $emailInput !== null
-        ? filter_var(trim($emailInput), FILTER_VALIDATE_EMAIL)
-        : false;
+    $email = authPostEmail('email');
     $password = authPostString('password');
 
-    if (!$email || $password === null || $password === '' || strlen($password) > 72) {
+    if ($email === null || $password === null || $password === '' || strlen($password) > 72) {
         respondAuthJson(400, [
             'status' => 'error',
             'message' => 'Email and password are required.'

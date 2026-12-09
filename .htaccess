@@ -1,5 +1,13 @@
 Options -Indexes
 
+<IfModule mod_headers.c>
+    Header always set Strict-Transport-Security "max-age=31536000"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
+
 <IfModule mod_authz_core.c>
     <FilesMatch "(?i)^(?:\.|.*\.(?:sql|md|lock|ini|log|bak|dump|pem|key|p12|pfx)|composer\.(?:json|lock)|GMAIL_API_SETUP\.md)$">
         Require all denied

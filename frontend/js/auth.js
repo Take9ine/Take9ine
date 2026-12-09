@@ -40,6 +40,18 @@ document.addEventListener('DOMContentLoaded', () => {
         resetEmailInput.value = '';
     }
 
+    function normalizeEmail(form) {
+        const emailInput = form.elements.namedItem('email');
+        if (emailInput instanceof HTMLInputElement) {
+            emailInput.value = emailInput.value.trim().toLowerCase();
+        }
+    }
+
+    function passwordLengthIsValid(password) {
+        const passwordBytes = new Blob([password]).size;
+        return passwordBytes >= 6 && passwordBytes <= 72;
+    }
+
     function switchView(view) {
         clearAlert();
         loginForm.classList.add('hidden');
@@ -117,6 +129,20 @@ document.addEventListener('DOMContentLoaded', () => {
     // 1. Handle Registration
     registerForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        normalizeEmail(registerForm);
+        document.getElementById('reg-name').value =
+            document.getElementById('reg-name').value.trim();
+        document.getElementById('reg-phone').value =
+            document.getElementById('reg-phone').value.trim();
+        if (!document.getElementById('reg-name').value || !document.getElementById('reg-phone').value) {
+            showAlert('Enter your full name and phone number.', 'error');
+            return;
+        }
+        if (!passwordLengthIsValid(document.getElementById('reg-password').value)) {
+            showAlert('Use a password between 6 and 72 UTF-8 bytes.', 'error');
+            return;
+        }
+
         const submitButton = registerForm.querySelector('button[type="submit"]');
         submitButton.disabled = true;
         const formData = new FormData(registerForm);
@@ -141,6 +167,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 2. Request a password reset code
     forgotPasswordForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        normalizeEmail(forgotPasswordForm);
         const submitButton = forgotPasswordForm.querySelector('button[type="submit"]');
         const buttonLabel = submitButton.textContent;
         submitButton.disabled = true;
@@ -181,12 +208,12 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        const passwordBytes = new Blob([password]).size;
-        if (passwordBytes < 6 || passwordBytes > 72) {
+        if (!passwordLengthIsValid(password)) {
             showAlert('Use a password between 6 and 72 UTF-8 bytes.', 'error');
             return;
         }
 
+        normalizeEmail(resetPasswordForm);
         const submitButton = resetPasswordForm.querySelector('button[type="submit"]');
         const buttonLabel = submitButton.textContent;
         submitButton.disabled = true;
@@ -215,6 +242,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // 4. Handle Login
     loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        normalizeEmail(loginForm);
+        if (new Blob([document.getElementById('login-password').value]).size > 72) {
+            showAlert('Your password must be no more than 72 UTF-8 bytes.', 'error');
+            return;
+        }
+
         const submitButton = loginForm.querySelector('button[type="submit"]');
         const buttonLabel = submitButton.textContent;
         submitButton.disabled = true;

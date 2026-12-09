@@ -92,9 +92,11 @@
                     Home
                 </a>
 
-                <a href="Login.html" class="nav-link">
-                    LogIn
-                </a>
+                <form action="logout.php" method="post" class="nav-logout-form">
+                    <button type="submit" class="nav-link nav-logout-button">
+                        Log out
+                    </button>
+                </form>
 
                 <a href="index.php#about" class="nav-link">
                     About
@@ -166,8 +168,6 @@
                 <div class="booking-breadcrumb">
 
                     <a href="index.php">Home</a>
-
-                    <a href="Login.html">LogIn</a>
 
                     <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
 

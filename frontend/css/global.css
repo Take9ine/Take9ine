@@ -338,6 +338,28 @@ ol {
     transition: color var(--transition);
 }
 
+.nav-logout-form {
+    margin: 0;
+}
+
+.nav-logout-button {
+    display: block;
+    width: 100%;
+    padding-inline: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+    appearance: none;
+}
+
+@media (max-width: 850px) {
+    .nav-logout-form {
+        width: 100%;
+    }
+}
+
 .nav-link:hover,
 .nav-link.active {
     color: var(--primary-dark);

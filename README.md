@@ -25,8 +25,11 @@ and administration features.
    privileges the application needs.
 6. Open `http://localhost/T@ke9ine/` in a browser.
 
-Apache hosting must enable `mod_rewrite` and allow `.htaccess` overrides for
-the frontend asset routes and private-directory access rules to work.
+Apache hosting must enable `mod_rewrite` and `mod_headers`, and allow
+`.htaccess` overrides for the frontend asset routes, private-directory access
+rules, and security headers to work. Serve the site over HTTPS with a valid TLS
+certificate at the web server or hosting proxy. The HSTS header is only honored
+by browsers over HTTPS; the application does not issue or manage certificates.
 
 Password-reset email requires Gmail OAuth credentials. Add
 `GMAIL_SENDER_EMAIL`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, and
