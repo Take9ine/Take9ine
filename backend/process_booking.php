@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/auth_guard.php';
 require_once dirname(__DIR__) . '/config/bootstrap.php';
+require_once __DIR__ . '/promotion_service.php';
 
 /*
 |--------------------------------------------------------------------------
@@ -32,6 +33,16 @@ require_once dirname(__DIR__) . '/config/bootstrap.php';
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: booking.php');
     exit;
+}
+
+if (
+    empty($_SESSION['csrf_token']) ||
+    !isset($_POST['csrf_token']) ||
+    !is_string($_POST['csrf_token']) ||
+    !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])
+) {
+    http_response_code(403);
+    exit('Your booking session expired. Please refresh the page and try again.');
 }
 
 /*
@@ -543,11 +554,13 @@ $laundryTotal = $laundry
     ? $servicePrices['laundry_per_day'] * $nights
     : 0;
 
-$grandTotal =
+$preDiscountTotal =
     $roomTotal +
     $breakfastTotal +
     $airportTransferTotal +
     $laundryTotal;
+
+$grandTotal = $preDiscountTotal;
 
 /*
 |--------------------------------------------------------------------------
@@ -592,6 +605,13 @@ try {
            AND check_in < ?
            AND check_out > ?'
     );
+    $blockStmt = $pdo->prepare(
+        'SELECT COUNT(*)
+         FROM room_blocks
+         WHERE room_id = ?
+           AND start_date < ?
+           AND end_date >= ?'
+    );
 
     foreach ($availableRooms as $availableRoom) {
         $candidateRoomId = (int) $availableRoom['room_id'];
@@ -601,7 +621,16 @@ try {
             $checkIn->format('Y-m-d'),
         ]);
 
-        if ((int) $overlapStmt->fetchColumn() === 0) {
+        $blockStmt->execute([
+            $candidateRoomId,
+            $checkOut->format('Y-m-d'),
+            $checkIn->format('Y-m-d'),
+        ]);
+
+        if (
+            (int) $overlapStmt->fetchColumn() === 0 &&
+            (int) $blockStmt->fetchColumn() === 0
+        ) {
             $roomId = $candidateRoomId;
             break;
         }
@@ -646,6 +675,26 @@ try {
         );
     }
 
+    $discountCode = getPostString('discount_code');
+    $discountCodeId = null;
+    $discountAmount = 0;
+
+    if ($discountCode !== '') {
+        $promotion = getValidPromotion(
+            $pdo,
+            $discountCode,
+            $roomType,
+            $preDiscountTotal,
+            true
+        );
+        $discountCodeId = $promotion['discount_code_id'];
+        $discountAmount = calculatePromotionDiscount(
+            $promotion,
+            $preDiscountTotal
+        );
+        $grandTotal = $preDiscountTotal - $discountAmount;
+    }
+
     $bookingStmt = $pdo->prepare(
         'INSERT INTO bookings (
             booking_reference,
@@ -665,8 +714,10 @@ try {
             room_total,
             services_total,
             grand_total,
-            status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            status,
+            discount_code_id,
+            discount_amount
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
 
     $bookingStmt->execute([
@@ -690,13 +741,32 @@ try {
         $breakfastTotal + $airportTransferTotal + $laundryTotal,
         $grandTotal,
         'pending',
+        $discountCodeId,
+        $discountAmount,
     ]);
+
+    if ($discountCodeId !== null) {
+        $pdo->prepare(
+            'UPDATE discount_codes
+             SET times_used = times_used + 1
+             WHERE discount_code_id = ?'
+        )->execute([$discountCodeId]);
+    }
 
     $pdo->prepare(
         'UPDATE rooms SET status = \'booked\' WHERE room_id = ?'
     )->execute([$roomId]);
 
     $pdo->commit();
+} catch (InvalidArgumentException $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    showBookingNotice(
+        'Discount Code Not Accepted',
+        $e->getMessage(),
+        422
+    );
 } catch (PDOException $e) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
@@ -1233,6 +1303,18 @@ if ($laundry) {
                                 <td>
                                     <?= formatMoney($laundryTotal) ?>
                                 </td>
+                            </tr>
+                        <?php endif; ?>
+
+                        <?php if ($discountAmount > 0): ?>
+                            <tr>
+                                <td>
+                                    Discount
+                                    <span class="bill-description">
+                                        Code <?= escapeHtml($discountCode) ?>
+                                    </span>
+                                </td>
+                                <td>-<?= formatMoney($discountAmount) ?></td>
                             </tr>
                         <?php endif; ?>
                     </tbody>

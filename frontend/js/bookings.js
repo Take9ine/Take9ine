@@ -50,6 +50,14 @@ document.addEventListener("DOMContentLoaded", function () {
     const humanVerificationInput =
         document.getElementById("human-verification");
     const submitButton = document.getElementById("submit-booking");
+    const discountCodeInput =
+        document.getElementById("discount-code");
+    const applyDiscountButton =
+        document.getElementById("apply-discount");
+    const discountMessage =
+        document.getElementById("discount-message");
+    const csrfTokenInput =
+        document.getElementById("csrf-token");
     const formMessage = document.getElementById("form-message");
     const errorModal = document.getElementById("booking-error-modal");
     const errorTitle = document.getElementById("booking-error-title");
@@ -127,12 +135,15 @@ document.addEventListener("DOMContentLoaded", function () {
             document.getElementById("summary-airport-total"),
         laundryTotal:
             document.getElementById("summary-laundry-total"),
+        discount:
+            document.getElementById("summary-discount"),
 
         grandTotal: document.getElementById("summary-grand-total")
     };
 
     const summaryRoomImage =
         document.querySelector("#summary-room-image");
+    let activeDiscount = null;
 
     // ---------------------------------------------------------
     // 4. CURRENCY FORMATTING
@@ -618,11 +629,30 @@ document.addEventListener("DOMContentLoaded", function () {
               billableNights
             : 0;
 
-        const grandTotal =
+        const preDiscountTotal =
             roomTotal +
             breakfastTotal +
             airportTotal +
             laundryTotal;
+
+        let discountAmount = 0;
+
+        if (activeDiscount) {
+            discountAmount = activeDiscount.discount_type === "percentage"
+                ? Math.round(
+                    preDiscountTotal *
+                    activeDiscount.discount_value /
+                    100
+                )
+                : Math.round(activeDiscount.discount_value);
+
+            discountAmount = Math.max(
+                0,
+                Math.min(preDiscountTotal, discountAmount)
+            );
+        }
+
+        const grandTotal = preDiscountTotal - discountAmount;
 
         /* Selected room information. */
 
@@ -725,10 +755,112 @@ document.addEventListener("DOMContentLoaded", function () {
                 formatCurrency(laundryTotal);
         }
 
+        if (summaryElements.discount) {
+            summaryElements.discount.textContent =
+                discountAmount > 0
+                    ? `-${formatCurrency(discountAmount)}`
+                    : formatCurrency(0);
+        }
+
         if (summaryElements.grandTotal) {
             summaryElements.grandTotal.textContent =
                 formatCurrency(grandTotal);
         }
+    }
+
+    // ---------------------------------------------------------
+    // 10A. APPLY A DISCOUNT CODE
+    // ---------------------------------------------------------
+
+    if (applyDiscountButton && discountCodeInput) {
+        applyDiscountButton.addEventListener("click", async function () {
+            const code = discountCodeInput.value.trim();
+
+            if (!code) {
+                activeDiscount = null;
+                discountMessage.textContent = "Enter a discount code.";
+                updateBookingSummary();
+                return;
+            }
+
+            const selectedRoom = ROOM_DETAILS[roomTypeInput.value];
+            const checkInDate = parseDate(checkInInput.value);
+            const checkOutDate = parseDate(checkOutInput.value);
+            const nights = calculateNights(checkInDate, checkOutDate);
+
+            if (!selectedRoom || nights < 1) {
+                activeDiscount = null;
+                discountMessage.textContent =
+                    "Select a room and valid stay dates first.";
+                updateBookingSummary();
+                return;
+            }
+
+            const guests = Number(guestsInput.value) || 0;
+            const bookingTotal =
+                selectedRoom.rate * nights +
+                (breakfastInput.checked
+                    ? SERVICE_PRICES.breakfastPerGuestPerDay *
+                      guests *
+                      nights
+                    : 0) +
+                (airportTransferInput.checked
+                    ? SERVICE_PRICES.airportTransferPerDay * nights
+                    : 0) +
+                (laundryInput.checked
+                    ? SERVICE_PRICES.laundryPerDay * nights
+                    : 0);
+
+            applyDiscountButton.disabled = true;
+            discountMessage.textContent = "Checking discount code...";
+
+            try {
+                const response = await fetch("validate_promotion.php", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded"
+                    },
+                    body: new URLSearchParams({
+                        csrf_token: csrfTokenInput?.value || "",
+                        code: code,
+                        room_type: roomTypeInput.value,
+                        booking_total: String(bookingTotal)
+                    })
+                });
+                const result = await response.json();
+
+                if (!response.ok || result.status !== "success") {
+                    activeDiscount = null;
+                    discountMessage.textContent =
+                        result.message || "The discount code is invalid.";
+                    updateBookingSummary();
+                    return;
+                }
+
+                activeDiscount = {
+                    discount_type: result.discount_type,
+                    discount_value: Number(result.discount_value)
+                };
+                discountMessage.textContent =
+                    `Discount applied: ${formatCurrency(
+                        result.discount_amount
+                    )}.`;
+                updateBookingSummary();
+            } catch (error) {
+                activeDiscount = null;
+                discountMessage.textContent =
+                    "The discount code could not be checked right now.";
+                updateBookingSummary();
+            } finally {
+                applyDiscountButton.disabled = false;
+            }
+        });
+
+        discountCodeInput.addEventListener("input", function () {
+            activeDiscount = null;
+            discountMessage.textContent = "";
+            updateBookingSummary();
+        });
     }
 
     // ---------------------------------------------------------
@@ -851,6 +983,13 @@ document.addEventListener("DOMContentLoaded", function () {
         laundryInput
     ];
 
+    function resetAppliedDiscount() {
+        activeDiscount = null;
+        if (discountMessage) {
+            discountMessage.textContent = "";
+        }
+    }
+
     summaryInputs.forEach(function (input) {
         if (!input) {
             return;
@@ -858,6 +997,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         input.addEventListener("change", function () {
             clearFieldError(input);
+            resetAppliedDiscount();
             updateBookingSummary();
         });
     });
@@ -865,6 +1005,7 @@ document.addEventListener("DOMContentLoaded", function () {
     checkInInput.addEventListener("change", function () {
         updateCheckOutMinimum();
         clearFieldError(checkOutInput);
+        resetAppliedDiscount();
         updateBookingSummary();
     });
 

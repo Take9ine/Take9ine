@@ -230,3 +230,93 @@ VALUES
     (2, 'Daniel Kimani', 'Housekeeping', 'Room cleaning, linen control, and guest supplies'),
     (3, 'Grace Achieng', 'Food and Beverage', 'Restaurant service and dining area supervision'),
     (4, 'Michael Otieno', 'Maintenance', 'Facility repairs and equipment inspections');
+
+CREATE TABLE IF NOT EXISTS room_blocks (
+    block_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    room_id BIGINT UNSIGNED NOT NULL,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    block_type ENUM('maintenance', 'renovation', 'offline_booking', 'other')
+        NOT NULL DEFAULT 'maintenance',
+    reason VARCHAR(500) NOT NULL,
+    created_by_admin_id BIGINT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (block_id),
+    KEY idx_room_blocks_room_dates (room_id, start_date, end_date),
+    CONSTRAINT fk_room_blocks_room
+        FOREIGN KEY (room_id)
+        REFERENCES rooms (room_id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_room_blocks_admin
+        FOREIGN KEY (created_by_admin_id)
+        REFERENCES admins (id)
+        ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS discount_codes (
+    discount_code_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    code VARCHAR(50) NOT NULL,
+    discount_type ENUM('percentage', 'fixed') NOT NULL,
+    discount_value DECIMAL(10,2) UNSIGNED NOT NULL,
+    starts_at DATE NOT NULL,
+    expires_at DATE NOT NULL,
+    usage_limit INT UNSIGNED NULL,
+    times_used INT UNSIGNED NOT NULL DEFAULT 0,
+    minimum_booking_total DECIMAL(10,2) UNSIGNED NOT NULL DEFAULT 0,
+    applicable_room_types VARCHAR(255) NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (discount_code_id),
+    UNIQUE KEY uq_discount_codes_code (code),
+    KEY idx_discount_codes_active_dates (is_active, starts_at, expires_at)
+) ENGINE=InnoDB;
+
+ALTER TABLE bookings
+    ADD COLUMN IF NOT EXISTS discount_code_id BIGINT UNSIGNED NULL AFTER status,
+    ADD COLUMN IF NOT EXISTS discount_amount INT UNSIGNED NOT NULL DEFAULT 0 AFTER discount_code_id;
+
+SET @take9ine_discount_fk_exists = (
+    SELECT COUNT(*)
+    FROM information_schema.TABLE_CONSTRAINTS
+    WHERE CONSTRAINT_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'bookings'
+      AND CONSTRAINT_NAME = 'fk_bookings_discount_code'
+);
+SET @take9ine_discount_fk_sql = IF(
+    @take9ine_discount_fk_exists = 0,
+    'ALTER TABLE bookings ADD CONSTRAINT fk_bookings_discount_code FOREIGN KEY (discount_code_id) REFERENCES discount_codes (discount_code_id) ON DELETE SET NULL',
+    'SELECT 1'
+);
+PREPARE take9ine_discount_fk_statement FROM @take9ine_discount_fk_sql;
+EXECUTE take9ine_discount_fk_statement;
+DEALLOCATE PREPARE take9ine_discount_fk_statement;
+
+CREATE TABLE IF NOT EXISTS reviews (
+    review_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    booking_id BIGINT UNSIGNED NOT NULL,
+    room_id BIGINT UNSIGNED NOT NULL,
+    user_id BIGINT UNSIGNED NOT NULL,
+    rating TINYINT UNSIGNED NOT NULL,
+    comment VARCHAR(1000) NOT NULL,
+    status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (review_id),
+    UNIQUE KEY uq_reviews_booking (booking_id),
+    KEY idx_reviews_room_status (room_id, status),
+    KEY idx_reviews_user (user_id),
+    CONSTRAINT fk_reviews_booking
+        FOREIGN KEY (booking_id)
+        REFERENCES bookings (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_reviews_room
+        FOREIGN KEY (room_id)
+        REFERENCES rooms (room_id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_reviews_user
+        FOREIGN KEY (user_id)
+        REFERENCES users (id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB;

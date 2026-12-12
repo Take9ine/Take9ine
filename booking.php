@@ -1,4 +1,10 @@
-<?php require_once __DIR__ . '/auth_guard.php'; ?>
+<?php
+require_once __DIR__ . '/auth_guard.php';
+
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -108,6 +114,10 @@
 
                 <a href="index.php#services" class="nav-link">
                     Services
+                </a>
+
+                <a href="reviews.php" class="nav-link">
+                    Reviews
                 </a>
 
                 <a
@@ -258,6 +268,12 @@
                             id="booking-form"
                             autocomplete="on"
                         >
+                            <input
+                                type="hidden"
+                                name="csrf_token"
+                                id="csrf-token"
+                                value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>"
+                            >
 
                             <!-- ================= CUSTOMER DETAILS ================= -->
 
@@ -664,6 +680,49 @@
 
                             </fieldset>
 
+                            <!-- ================= DISCOUNT CODE ================= -->
+
+                            <fieldset class="form-section">
+                                <legend>
+                                    <span class="fieldset-number">04</span>
+                                    Discount Code
+                                </legend>
+
+                                <p class="fieldset-description">
+                                    Apply a valid promotion to your booking estimate.
+                                </p>
+
+                                <div class="form-grid">
+                                    <div class="form-group form-group-full">
+                                        <label for="discount-code">Promotion code</label>
+                                        <div class="input-wrapper">
+                                            <i class="fa-solid fa-tag" aria-hidden="true"></i>
+                                            <input
+                                                type="text"
+                                                id="discount-code"
+                                                name="discount_code"
+                                                maxlength="50"
+                                                autocomplete="off"
+                                                placeholder="Enter discount code"
+                                            >
+                                            <button
+                                                type="button"
+                                                class="btn btn-secondary"
+                                                id="apply-discount"
+                                            >
+                                                Apply
+                                            </button>
+                                        </div>
+                                        <small
+                                            class="field-hint"
+                                            id="discount-message"
+                                            role="status"
+                                            aria-live="polite"
+                                        ></small>
+                                    </div>
+                                </div>
+                            </fieldset>
+
 
                             <!-- ================= TERMS AND SUBMISSION ================= -->
 
@@ -898,6 +957,16 @@
                                 <span>Laundry</span>
 
                                 <strong id="summary-laundry-total">
+                                    KSh 0
+                                </strong>
+
+                            </div>
+
+                            <div class="summary-row">
+
+                                <span>Discount</span>
+
+                                <strong id="summary-discount">
                                     KSh 0
                                 </strong>
 

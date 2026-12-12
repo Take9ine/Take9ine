@@ -11,7 +11,7 @@ startAdminSession();
 
 if (
     empty($_SESSION['admin_id']) ||
-    ($_SESSION['admin_role'] ?? null) !== 'admin'
+    !in_array($_SESSION['admin_role'] ?? null, ['admin', 'staff'], true)
 ) {
     header('Location: admin_login.php');
     exit;

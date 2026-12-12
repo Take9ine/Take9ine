@@ -150,6 +150,9 @@ $unavailableParts = [];
 if ($availability['booked'] > 0) {
     $unavailableParts[] = $availability['booked'] . ' booked';
 }
+if ($availability['blocked'] > 0) {
+    $unavailableParts[] = $availability['blocked'] . ' blocked for maintenance or other dates';
+}
 if ($availability['maintenance'] > 0) {
     $unavailableParts[] = $availability['maintenance'] . ' under maintenance';
 }

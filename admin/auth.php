@@ -55,7 +55,7 @@ try {
 
 if (
     !$admin ||
-    $admin['role'] !== 'admin' ||
+    !in_array($admin['role'], ['admin', 'staff'], true) ||
     !password_verify($password, $admin['password_hash'])
 ) {
     respond(401, ['status' => 'error', 'message' => 'Invalid username or password.']);

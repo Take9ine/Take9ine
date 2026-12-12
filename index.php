@@ -97,6 +97,10 @@
                     Services
                 </a>
 
+                <a href="reviews.php" class="nav-link">
+                    Reviews
+                </a>
+
                 <a href="booking.php" class="nav-link nav-booking">
                     Book a Room?
                 </a>
@@ -168,7 +172,7 @@
                                 THE T@ke9ine EXPERIENCE
                             </span>
 
-                            <h2>Everything you need for a perfect stay and stay.</h2>
+                            <h2>Everything you need for a perfect stay.</h2>
 
                             <p>Comfort, convenience and warm hospitality.</p>
                         </div>
@@ -590,7 +594,7 @@
                         YOUR NEXT STAY STARTS HERE
                     </span>
 
-                    <h2>-
+                    <h2>
                         Make Your Stay
                         <span>Memorable.</span>
                     </h2>

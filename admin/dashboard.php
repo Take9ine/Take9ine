@@ -13,6 +13,9 @@ $users = [];
 $rooms = [];
 $admins = [];
 $staff = [];
+$roomBlocks = [];
+$discountCodes = [];
+$reviews = [];
 $databaseError = false;
 $flashMessage = '';
 $flashType = 'success';
@@ -112,6 +115,12 @@ try {
                     throw new InvalidArgumentException('You cannot delete the currently signed-in administrator.');
                 }
                 $pdo->prepare('DELETE FROM admins WHERE id = ?')->execute([$id]);
+            } elseif ($entity === 'room_block') {
+                $pdo->prepare('DELETE FROM room_blocks WHERE block_id = ?')->execute([$id]);
+            } elseif ($entity === 'discount_code') {
+                $pdo->prepare('DELETE FROM discount_codes WHERE discount_code_id = ?')->execute([$id]);
+            } elseif ($entity === 'review') {
+                $pdo->prepare('DELETE FROM reviews WHERE review_id = ?')->execute([$id]);
             } else {
                 throw new InvalidArgumentException('Invalid delete request.');
             }
@@ -120,7 +129,184 @@ try {
                 throw new InvalidArgumentException('Invalid record selected.');
             }
 
-            if ($entity === 'room') {
+            if ($entity === 'room_block') {
+                $roomId = filter_var($_POST['room_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                $startDate = (string) ($_POST['start_date'] ?? '');
+                $endDate = (string) ($_POST['end_date'] ?? '');
+                $blockType = (string) ($_POST['block_type'] ?? '');
+                $reason = trim((string) ($_POST['reason'] ?? ''));
+
+                if (
+                    $roomId === false ||
+                    !preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate) ||
+                    !preg_match('/^\d{4}-\d{2}-\d{2}$/', $endDate) ||
+                    $endDate < $startDate ||
+                    !in_array($blockType, ['maintenance', 'renovation', 'offline_booking', 'other'], true) ||
+                    $reason === ''
+                ) {
+                    throw new InvalidArgumentException('Enter valid room block details.');
+                }
+
+                $pdo->beginTransaction();
+                $roomStmt = $pdo->prepare('SELECT room_id FROM rooms WHERE room_id = ? FOR UPDATE');
+                $roomStmt->execute([$roomId]);
+                if (!$roomStmt->fetch()) {
+                    $pdo->rollBack();
+                    throw new InvalidArgumentException('The selected room does not exist.');
+                }
+
+                $bookingOverlap = $pdo->prepare(
+                    'SELECT COUNT(*) FROM bookings
+                     WHERE room_id = ?
+                       AND status NOT IN (\'cancelled\', \'completed\')
+                       AND check_in <= ?
+                       AND check_out > ?'
+                );
+                $bookingOverlap->execute([$roomId, $endDate, $startDate]);
+                if ((int) $bookingOverlap->fetchColumn() > 0) {
+                    $pdo->rollBack();
+                    throw new InvalidArgumentException(
+                        'An active booking overlaps these room block dates.'
+                    );
+                }
+
+                $blockOverlap = $pdo->prepare(
+                    'SELECT COUNT(*) FROM room_blocks
+                     WHERE room_id = ?
+                       AND block_id <> ?
+                       AND start_date <= ?
+                       AND end_date >= ?'
+                );
+                $blockOverlap->execute([
+                    $roomId,
+                    $action === 'update' ? $id : 0,
+                    $endDate,
+                    $startDate,
+                ]);
+                if ((int) $blockOverlap->fetchColumn() > 0) {
+                    $pdo->rollBack();
+                    throw new InvalidArgumentException(
+                        'This room already has a block overlapping those dates.'
+                    );
+                }
+
+                if ($action === 'create') {
+                    $stmt = $pdo->prepare(
+                        'INSERT INTO room_blocks
+                         (room_id, start_date, end_date, block_type, reason, created_by_admin_id)
+                         VALUES (?, ?, ?, ?, ?, ?)'
+                    );
+                    $stmt->execute([
+                        $roomId,
+                        $startDate,
+                        $endDate,
+                        $blockType,
+                        $reason,
+                        (int) $_SESSION['admin_id'],
+                    ]);
+                } else {
+                    $stmt = $pdo->prepare(
+                        'UPDATE room_blocks
+                         SET room_id=?, start_date=?, end_date=?, block_type=?, reason=?
+                         WHERE block_id=?'
+                    );
+                    $stmt->execute([
+                        $roomId,
+                        $startDate,
+                        $endDate,
+                        $blockType,
+                        $reason,
+                        $id,
+                    ]);
+                }
+                $pdo->commit();
+            } elseif ($entity === 'discount_code') {
+                $code = strtoupper(trim((string) ($_POST['code'] ?? '')));
+                $discountType = (string) ($_POST['discount_type'] ?? '');
+                $discountValue = filter_var($_POST['discount_value'] ?? null, FILTER_VALIDATE_FLOAT);
+                $startsAt = (string) ($_POST['starts_at'] ?? '');
+                $expiresAt = (string) ($_POST['expires_at'] ?? '');
+                $usageLimit = filter_var($_POST['usage_limit'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                $minimumTotal = filter_var($_POST['minimum_booking_total'] ?? null, FILTER_VALIDATE_FLOAT);
+                $roomTypes = $_POST['applicable_room_types'] ?? [];
+                $isActive = isset($_POST['is_active']) ? 1 : 0;
+
+                if (
+                    !preg_match('/^[A-Z0-9_-]{3,50}$/', $code) ||
+                    !in_array($discountType, ['percentage', 'fixed'], true) ||
+                    $discountValue === false ||
+                    $discountValue <= 0 ||
+                    ($discountType === 'percentage' && $discountValue > 100) ||
+                    !preg_match('/^\d{4}-\d{2}-\d{2}$/', $startsAt) ||
+                    !preg_match('/^\d{4}-\d{2}-\d{2}$/', $expiresAt) ||
+                    $expiresAt < $startsAt ||
+                    $minimumTotal === false ||
+                    $minimumTotal < 0 ||
+                    !is_array($roomTypes)
+                ) {
+                    throw new InvalidArgumentException('Enter valid discount code details.');
+                }
+
+                $allowedRoomTypes = array_values(array_intersect(
+                    array_map('strval', $roomTypes),
+                    ['single', 'double', 'executive', 'extra']
+                ));
+                $applicableRoomTypes = $allowedRoomTypes === []
+                    ? null
+                    : implode(',', $allowedRoomTypes);
+                $usageLimitValue = $usageLimit === false ? null : $usageLimit;
+
+                if ($action === 'create') {
+                    $stmt = $pdo->prepare(
+                        'INSERT INTO discount_codes
+                         (code, discount_type, discount_value, starts_at, expires_at,
+                          usage_limit, minimum_booking_total, applicable_room_types, is_active)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                    );
+                    $stmt->execute([
+                        $code,
+                        $discountType,
+                        $discountValue,
+                        $startsAt,
+                        $expiresAt,
+                        $usageLimitValue,
+                        $minimumTotal,
+                        $applicableRoomTypes,
+                        $isActive,
+                    ]);
+                } else {
+                    $stmt = $pdo->prepare(
+                        'UPDATE discount_codes
+                         SET code=?, discount_type=?, discount_value=?, starts_at=?,
+                             expires_at=?, usage_limit=?, minimum_booking_total=?,
+                             applicable_room_types=?, is_active=?
+                         WHERE discount_code_id=?'
+                    );
+                    $stmt->execute([
+                        $code,
+                        $discountType,
+                        $discountValue,
+                        $startsAt,
+                        $expiresAt,
+                        $usageLimitValue,
+                        $minimumTotal,
+                        $applicableRoomTypes,
+                        $isActive,
+                        $id,
+                    ]);
+                }
+            } elseif ($entity === 'review') {
+                if ($action !== 'update') {
+                    throw new InvalidArgumentException('Invalid review request.');
+                }
+                $status = (string) ($_POST['status'] ?? '');
+                if (!in_array($status, ['pending', 'approved', 'rejected'], true)) {
+                    throw new InvalidArgumentException('Select a valid review status.');
+                }
+                $pdo->prepare(
+                    'UPDATE reviews SET status=? WHERE review_id=?'
+                )->execute([$status, $id]);
+            } elseif ($entity === 'room') {
                 $roomNumber = trim((string) ($_POST['room_number'] ?? ''));
                 $roomType = trim((string) ($_POST['room_type'] ?? ''));
                 $description = trim((string) ($_POST['description'] ?? ''));
@@ -407,6 +593,27 @@ try {
         ['email' => false]
     );
     $staff = $pdo->query('SELECT staff_id, name, department, duty_roles, created_at, updated_at FROM staff ORDER BY name')->fetchAll();
+    $roomBlocks = $pdo->query(
+        'SELECT rb.*, r.room_number, r.room_type
+         FROM room_blocks rb
+         JOIN rooms r ON r.room_id = rb.room_id
+         ORDER BY rb.start_date DESC, rb.block_id DESC'
+    )->fetchAll();
+    $discountCodes = $pdo->query(
+        'SELECT * FROM discount_codes
+         ORDER BY is_active DESC, expires_at DESC, code'
+    )->fetchAll();
+    $reviews = decryptSensitiveRows(
+        $pdo->query(
+            'SELECT rv.*, u.full_name, b.booking_reference, r.room_number
+             FROM reviews rv
+             JOIN users u ON u.id = rv.user_id
+             JOIN bookings b ON b.id = rv.booking_id
+             JOIN rooms r ON r.room_id = rv.room_id
+             ORDER BY rv.created_at DESC, rv.review_id DESC'
+        )->fetchAll(),
+        ['full_name' => false]
+    );
 } catch (InvalidArgumentException $exception) {
     if (isset($pdo) && $pdo->inTransaction()) {
         $pdo->rollBack();
@@ -489,6 +696,9 @@ foreach ($bookings as $booking) {
             <article class="summary-card"><span class="summary-label">Rooms</span><strong><?= count($rooms) ?></strong></article>
             <article class="summary-card"><span class="summary-label">Staff</span><strong><?= count($staff) ?></strong></article>
             <article class="summary-card"><span class="summary-label">Administrators</span><strong><?= count($admins) ?></strong></article>
+            <article class="summary-card"><span class="summary-label">Room blocks</span><strong><?= count($roomBlocks) ?></strong></article>
+            <article class="summary-card"><span class="summary-label">Discount codes</span><strong><?= count($discountCodes) ?></strong></article>
+            <article class="summary-card"><span class="summary-label">Reviews</span><strong><?= count($reviews) ?></strong></article>
             <article class="summary-card"><span class="summary-label">Guests</span><strong><?= $totalGuests ?></strong></article>
             <article class="summary-card"><span class="summary-label">Grand total</span><strong>KES <?= number_format($totalRevenue) ?></strong></article>
         </section>
@@ -496,6 +706,9 @@ foreach ($bookings as $booking) {
         <nav class="admin-tabs" aria-label="Data sections">
             <a href="#bookings">Bookings</a>
             <a href="#rooms">Rooms</a>
+            <a href="#room-blocks">Room blocks</a>
+            <a href="#discount-codes">Discount codes</a>
+            <a href="#reviews">Reviews</a>
             <a href="#staff">Staff</a>
             <a href="#users">Users</a>
             <a href="#admins">Administrators</a>
@@ -601,6 +814,126 @@ foreach ($bookings as $booking) {
                     </form></details>
                     <form method="post" class="delete-form" onsubmit="return confirm('Delete this room?');"><input type="hidden" name="csrf_token" value="<?= escapeHtml($_SESSION['csrf_token']) ?>"><input type="hidden" name="entity" value="room"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $room['room_id'] ?>"><button class="button danger" type="submit">Remove</button></form>
                 </td></tr>
+            <?php endforeach; ?>
+            </tbody></table></div>
+        </section>
+
+        <section class="data-panel" id="room-blocks">
+            <div class="panel-heading"><div><p class="eyebrow">Date availability</p><h2>Room blocks</h2></div><span class="count"><?= count($roomBlocks) ?></span></div>
+            <details class="create-record"><summary>Block room dates</summary>
+                <form method="post" class="record-form">
+                    <input type="hidden" name="csrf_token" value="<?= escapeHtml($_SESSION['csrf_token']) ?>">
+                    <input type="hidden" name="entity" value="room_block">
+                    <input type="hidden" name="action" value="create">
+                    <label>Room<select name="room_id" required>
+                        <?php foreach ($rooms as $room): ?>
+                            <option value="<?= (int) $room['room_id'] ?>"><?= escapeHtml((string) $room['room_number']) ?> - <?= escapeHtml((string) $room['room_type']) ?></option>
+                        <?php endforeach; ?>
+                    </select></label>
+                    <label>Start date<input type="date" name="start_date" required></label>
+                    <label>End date<input type="date" name="end_date" required></label>
+                    <label>Block type<select name="block_type"><option>maintenance</option><option>renovation</option><option>offline_booking</option><option>other</option></select></label>
+                    <label class="wide">Reason<textarea name="reason" maxlength="500" required></textarea></label>
+                    <button class="button primary" type="submit">Create room block</button>
+                </form>
+            </details>
+            <div class="table-scroll"><table><thead><tr><th>Room</th><th>Dates</th><th>Type</th><th>Reason</th><th>Actions</th></tr></thead><tbody>
+            <?php foreach ($roomBlocks as $block): ?>
+                <tr>
+                    <td><strong><?= escapeHtml((string) $block['room_number']) ?></strong><br><?= escapeHtml((string) $block['room_type']) ?></td>
+                    <td><?= escapeHtml((string) $block['start_date']) ?> to <?= escapeHtml((string) $block['end_date']) ?></td>
+                    <td><?= escapeHtml((string) $block['block_type']) ?></td>
+                    <td><?= escapeHtml((string) $block['reason']) ?></td>
+                    <td>
+                        <details class="edit-row"><summary>Edit</summary><form method="post" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="<?= escapeHtml($_SESSION['csrf_token']) ?>">
+                            <input type="hidden" name="entity" value="room_block"><input type="hidden" name="action" value="update"><input type="hidden" name="id" value="<?= (int) $block['block_id'] ?>">
+                            <label>Room<select name="room_id" required><?php foreach ($rooms as $room): ?><option value="<?= (int) $room['room_id'] ?>" <?= (int) $room['room_id'] === (int) $block['room_id'] ? 'selected' : '' ?>><?= escapeHtml((string) $room['room_number']) ?> - <?= escapeHtml((string) $room['room_type']) ?></option><?php endforeach; ?></select></label>
+                            <label>Start date<input type="date" name="start_date" value="<?= escapeHtml((string) $block['start_date']) ?>" required></label>
+                            <label>End date<input type="date" name="end_date" value="<?= escapeHtml((string) $block['end_date']) ?>" required></label>
+                            <label>Block type<select name="block_type"><option <?= $block['block_type'] === 'maintenance' ? 'selected' : '' ?>>maintenance</option><option <?= $block['block_type'] === 'renovation' ? 'selected' : '' ?>>renovation</option><option <?= $block['block_type'] === 'offline_booking' ? 'selected' : '' ?>>offline_booking</option><option <?= $block['block_type'] === 'other' ? 'selected' : '' ?>>other</option></select></label>
+                            <label class="wide">Reason<textarea name="reason" maxlength="500" required><?= escapeHtml((string) $block['reason']) ?></textarea></label>
+                            <button class="button primary" type="submit">Save room block</button>
+                        </form></details>
+                        <form method="post" class="delete-form" onsubmit="return confirm('Remove this room block?');"><input type="hidden" name="csrf_token" value="<?= escapeHtml($_SESSION['csrf_token']) ?>"><input type="hidden" name="entity" value="room_block"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $block['block_id'] ?>"><button class="button danger" type="submit">Remove</button></form>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody></table></div>
+        </section>
+
+        <section class="data-panel" id="discount-codes">
+            <div class="panel-heading"><div><p class="eyebrow">Promotions</p><h2>Discount codes</h2></div><span class="count"><?= count($discountCodes) ?></span></div>
+            <details class="create-record"><summary>Add discount code</summary>
+                <form method="post" class="record-form">
+                    <input type="hidden" name="csrf_token" value="<?= escapeHtml($_SESSION['csrf_token']) ?>"><input type="hidden" name="entity" value="discount_code"><input type="hidden" name="action" value="create">
+                    <label>Code<input name="code" maxlength="50" pattern="[A-Za-z0-9_-]+" required></label>
+                    <label>Discount type<select name="discount_type"><option>percentage</option><option>fixed</option></select></label>
+                    <label>Discount value<input type="number" name="discount_value" min="0.01" step="0.01" required></label>
+                    <label>Starts at<input type="date" name="starts_at" required></label>
+                    <label>Expires at<input type="date" name="expires_at" required></label>
+                    <label>Usage limit<input type="number" name="usage_limit" min="1" placeholder="Unlimited"></label>
+                    <label>Minimum total<input type="number" name="minimum_booking_total" min="0" step="0.01" value="0" required></label>
+                    <label class="wide">Applicable room types
+                        <span class="checkbox-group"><label><input type="checkbox" name="applicable_room_types[]" value="single"> Single</label><label><input type="checkbox" name="applicable_room_types[]" value="double"> Double</label><label><input type="checkbox" name="applicable_room_types[]" value="executive"> Executive</label><label><input type="checkbox" name="applicable_room_types[]" value="extra"> Extra</label></span>
+                    </label>
+                    <label class="checkbox"><input type="checkbox" name="is_active" checked> Active</label>
+                    <button class="button primary" type="submit">Create discount code</button>
+                </form>
+            </details>
+            <div class="table-scroll"><table><thead><tr><th>Code</th><th>Discount</th><th>Dates</th><th>Usage</th><th>Minimum</th><th>Room types</th><th>Active</th><th>Actions</th></tr></thead><tbody>
+            <?php foreach ($discountCodes as $promotion): ?>
+                <tr>
+                    <td><strong><?= escapeHtml((string) $promotion['code']) ?></strong></td>
+                    <td><?= escapeHtml((string) $promotion['discount_type']) ?> <?= escapeHtml((string) $promotion['discount_value']) ?></td>
+                    <td><?= escapeHtml((string) $promotion['starts_at']) ?> to <?= escapeHtml((string) $promotion['expires_at']) ?></td>
+                    <td><?= (int) $promotion['times_used'] ?> / <?= $promotion['usage_limit'] === null ? 'Unlimited' : (int) $promotion['usage_limit'] ?></td>
+                    <td>KES <?= number_format((float) $promotion['minimum_booking_total'], 2) ?></td>
+                    <td><?= escapeHtml((string) ($promotion['applicable_room_types'] ?: 'All')) ?></td>
+                    <td><?= (int) $promotion['is_active'] ? 'Yes' : 'No' ?></td>
+                    <td>
+                        <details class="edit-row"><summary>Edit</summary><form method="post" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="<?= escapeHtml($_SESSION['csrf_token']) ?>"><input type="hidden" name="entity" value="discount_code"><input type="hidden" name="action" value="update"><input type="hidden" name="id" value="<?= (int) $promotion['discount_code_id'] ?>">
+                            <label>Code<input name="code" maxlength="50" pattern="[A-Za-z0-9_-]+" value="<?= escapeHtml((string) $promotion['code']) ?>" required></label>
+                            <label>Discount type<select name="discount_type"><option <?= $promotion['discount_type'] === 'percentage' ? 'selected' : '' ?>>percentage</option><option <?= $promotion['discount_type'] === 'fixed' ? 'selected' : '' ?>>fixed</option></select></label>
+                            <label>Discount value<input type="number" name="discount_value" min="0.01" step="0.01" value="<?= escapeHtml((string) $promotion['discount_value']) ?>" required></label>
+                            <label>Starts at<input type="date" name="starts_at" value="<?= escapeHtml((string) $promotion['starts_at']) ?>" required></label>
+                            <label>Expires at<input type="date" name="expires_at" value="<?= escapeHtml((string) $promotion['expires_at']) ?>" required></label>
+                            <label>Usage limit<input type="number" name="usage_limit" min="1" value="<?= $promotion['usage_limit'] === null ? '' : (int) $promotion['usage_limit'] ?>" placeholder="Unlimited"></label>
+                            <label>Minimum total<input type="number" name="minimum_booking_total" min="0" step="0.01" value="<?= escapeHtml((string) $promotion['minimum_booking_total']) ?>" required></label>
+                            <label class="wide">Applicable room types
+                                <span class="checkbox-group"><?php $selectedTypes = explode(',', (string) ($promotion['applicable_room_types'] ?? '')); foreach (['single', 'double', 'executive', 'extra'] as $type): ?><label><input type="checkbox" name="applicable_room_types[]" value="<?= $type ?>" <?= in_array($type, $selectedTypes, true) ? 'checked' : '' ?>> <?= ucfirst($type) ?></label><?php endforeach; ?></span>
+                            </label>
+                            <label class="checkbox"><input type="checkbox" name="is_active" <?= (int) $promotion['is_active'] ? 'checked' : '' ?>> Active</label>
+                            <button class="button primary" type="submit">Save discount code</button>
+                        </form></details>
+                        <form method="post" class="delete-form" onsubmit="return confirm('Delete this discount code?');"><input type="hidden" name="csrf_token" value="<?= escapeHtml($_SESSION['csrf_token']) ?>"><input type="hidden" name="entity" value="discount_code"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $promotion['discount_code_id'] ?>"><button class="button danger" type="submit">Remove</button></form>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody></table></div>
+        </section>
+
+        <section class="data-panel" id="reviews">
+            <div class="panel-heading"><div><p class="eyebrow">Guest feedback</p><h2>Reviews</h2></div><span class="count"><?= count($reviews) ?></span></div>
+            <div class="table-scroll"><table><thead><tr><th>Booking</th><th>Guest</th><th>Room</th><th>Rating</th><th>Comment</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+            <?php foreach ($reviews as $review): ?>
+                <tr>
+                    <td><?= escapeHtml((string) $review['booking_reference']) ?></td>
+                    <td><?= escapeHtml((string) $review['full_name']) ?></td>
+                    <td><?= escapeHtml((string) $review['room_number']) ?></td>
+                    <td><?= (int) $review['rating'] ?>/5</td>
+                    <td><?= escapeHtml((string) $review['comment']) ?></td>
+                    <td><?= escapeHtml((string) $review['status']) ?></td>
+                    <td>
+                        <form method="post" class="inline-form">
+                            <input type="hidden" name="csrf_token" value="<?= escapeHtml($_SESSION['csrf_token']) ?>"><input type="hidden" name="entity" value="review"><input type="hidden" name="action" value="update"><input type="hidden" name="id" value="<?= (int) $review['review_id'] ?>">
+                            <label>Status<select name="status"><option <?= $review['status'] === 'pending' ? 'selected' : '' ?>>pending</option><option <?= $review['status'] === 'approved' ? 'selected' : '' ?>>approved</option><option <?= $review['status'] === 'rejected' ? 'selected' : '' ?>>rejected</option></select></label>
+                            <button class="button primary" type="submit">Save</button>
+                        </form>
+                        <form method="post" class="delete-form" onsubmit="return confirm('Delete this review?');"><input type="hidden" name="csrf_token" value="<?= escapeHtml($_SESSION['csrf_token']) ?>"><input type="hidden" name="entity" value="review"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $review['review_id'] ?>"><button class="button danger" type="submit">Remove</button></form>
+                    </td>
+                </tr>
             <?php endforeach; ?>
             </tbody></table></div>
         </section>
