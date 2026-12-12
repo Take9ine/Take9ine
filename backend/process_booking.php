@@ -673,9 +673,9 @@ try {
         $bookingReference,
         $userId,
         $roomId,
-        $fullName,
-        $email,
-        $phone,
+        encryptSensitiveValue($fullName),
+        encryptSensitiveValue($email),
+        encryptSensitiveValue($phone),
         $guests,
         $checkIn->format('Y-m-d'),
         $checkOut->format('Y-m-d'),
@@ -683,7 +683,9 @@ try {
         $breakfast ? 1 : 0,
         $airportTransfer ? 1 : 0,
         $laundry ? 1 : 0,
-        $specialRequests !== '' ? $specialRequests : null,
+        encryptNullableSensitiveValue(
+            $specialRequests !== '' ? $specialRequests : null
+        ),
         $roomTotal,
         $breakfastTotal + $airportTransferTotal + $laundryTotal,
         $grandTotal,
@@ -702,6 +704,16 @@ try {
     http_response_code(503);
     exit(
         'Your booking could not be saved because the hotel database ' .
+        'is unavailable. Please try again shortly.'
+    );
+} catch (RuntimeException $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    error_log('Booking encryption failed: ' . $e->getMessage());
+    http_response_code(503);
+    exit(
+        'Your booking could not be saved because secure data protection ' .
         'is unavailable. Please try again shortly.'
     );
 }

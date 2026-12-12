@@ -45,6 +45,9 @@ try {
     );
     $stmt->execute([$username]);
     $admin = $stmt->fetch();
+    $adminEmail = $admin
+        ? decryptSensitiveValue((string) $admin['email'])
+        : '';
 } catch (RuntimeException $exception) {
     error_log('Admin login database error: ' . $exception->getMessage());
     respond(500, ['status' => 'error', 'message' => 'Sign-in is temporarily unavailable.']);
@@ -61,7 +64,7 @@ if (
 startAdminSession();
 session_regenerate_id(true);
 $_SESSION['admin_id'] = (int) $admin['id'];
-$_SESSION['admin_email'] = $admin['email'];
+$_SESSION['admin_email'] = $adminEmail;
 $_SESSION['admin_username'] = $admin['username'];
 $_SESSION['admin_role'] = $admin['role'];
 

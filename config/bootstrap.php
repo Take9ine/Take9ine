@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/encryption.php';
+
 $environmentFile = dirname(__DIR__) . '/.env';
 
 if (is_file($environmentFile)) {

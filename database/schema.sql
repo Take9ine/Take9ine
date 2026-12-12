@@ -6,16 +6,17 @@ USE `T@ke9ine`;
 
 CREATE TABLE IF NOT EXISTS users (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    full_name VARCHAR(100) NOT NULL,
-    email VARCHAR(254) NOT NULL,
-    phone VARCHAR(20) NOT NULL,
+    full_name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    email_hash CHAR(64) NOT NULL,
+    phone TEXT NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     role ENUM('admin', 'staff', 'guest') NOT NULL DEFAULT 'guest',
     is_verified TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    UNIQUE KEY uq_users_email (email)
+    UNIQUE KEY uq_users_email_hash (email_hash)
 ) ENGINE=InnoDB;
 
 ALTER TABLE users
@@ -25,14 +26,15 @@ ALTER TABLE users
 CREATE TABLE IF NOT EXISTS admins (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     username VARCHAR(50) NULL,
-    email VARCHAR(254) NOT NULL,
+    email TEXT NOT NULL,
+    email_hash CHAR(64) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     role ENUM('admin', 'staff') NOT NULL DEFAULT 'admin',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uq_admins_username (username),
-    UNIQUE KEY uq_admins_email (email)
+    UNIQUE KEY uq_admins_email_hash (email_hash)
 ) ENGINE=InnoDB;
 
 ALTER TABLE admins
@@ -40,7 +42,7 @@ ALTER TABLE admins
     ADD UNIQUE INDEX IF NOT EXISTS uq_admins_username (username);
 
 UPDATE admins
-SET username = LEFT(LOWER(REPLACE(REPLACE(SUBSTRING_INDEX(email, '@', 1), '.', '-'), '_', '-')), 50)
+SET username = CONCAT('admin-', LEFT(email_hash, 44))
 WHERE username IS NULL OR username = '';
 
 UPDATE admins AS a
@@ -58,10 +60,19 @@ SET a.username = mapped.migrated_username;
 ALTER TABLE admins
     MODIFY COLUMN username VARCHAR(50) NOT NULL;
 
-INSERT IGNORE INTO admins (username, email, password_hash, role, created_at, updated_at)
-SELECT
-    CONCAT(LEFT(LOWER(REPLACE(REPLACE(SUBSTRING_INDEX(email, '@', 1), '.', '-'), '_', '-')), 44), '-', id),
+INSERT IGNORE INTO admins (
+    username,
     email,
+    email_hash,
+    password_hash,
+    role,
+    created_at,
+    updated_at
+)
+SELECT
+    CONCAT('admin-', LEFT(email_hash, 44)),
+    email,
+    email_hash,
     password_hash,
     role,
     created_at,
@@ -102,9 +113,9 @@ CREATE TABLE IF NOT EXISTS bookings (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     booking_reference VARCHAR(20) NOT NULL,
     user_id BIGINT UNSIGNED NULL,
-    full_name VARCHAR(100) NOT NULL,
-    email VARCHAR(254) NOT NULL,
-    phone VARCHAR(20) NOT NULL,
+    full_name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    phone TEXT NOT NULL,
     guests TINYINT UNSIGNED NOT NULL,
     check_in DATE NOT NULL,
     check_out DATE NOT NULL,
@@ -112,7 +123,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     breakfast TINYINT(1) NOT NULL DEFAULT 0,
     airport_transfer TINYINT(1) NOT NULL DEFAULT 0,
     laundry TINYINT(1) NOT NULL DEFAULT 0,
-    special_requests VARCHAR(1000) NULL,
+    special_requests TEXT NULL,
     room_total INT UNSIGNED NOT NULL,
     services_total INT UNSIGNED NOT NULL,
     grand_total INT UNSIGNED NOT NULL,

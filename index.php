@@ -98,7 +98,7 @@
                 </a>
 
                 <a href="booking.php" class="nav-link nav-booking">
-                    Book a Room
+                    Book a Room?
                 </a>
 
                 <!-- Theme Toggle -->
@@ -148,7 +148,7 @@
 
                         <div class="hero-actions">
                             <a href="booking.php" class="btn btn-primary">
-                                Book Your Stay
+                                Book Your Stay 
                                 <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                             </a>
 
@@ -168,7 +168,7 @@
                                 THE T@ke9ine EXPERIENCE
                             </span>
 
-                            <h2>Everything you need for a perfect stay.</h2>
+                            <h2>Everything you need for a perfect stay and stay.</h2>
 
                             <p>Comfort, convenience and warm hospitality.</p>
                         </div>

@@ -32,6 +32,23 @@ function escapeHtml(string $value): string
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function decryptSensitiveRows(array $rows, array $fields): array
+{
+    foreach ($rows as &$row) {
+        foreach ($fields as $field => $nullable) {
+            $value = $row[$field] ?? null;
+            $row[$field] = $nullable
+                ? decryptNullableSensitiveValue(
+                    is_string($value) ? $value : null
+                )
+                : decryptSensitiveValue((string) $value);
+        }
+    }
+    unset($row);
+
+    return $rows;
+}
+
 function validCsrfToken(array $session, array $post): bool
 {
     return isset($session['csrf_token'], $post['csrf_token'])
@@ -187,7 +204,24 @@ try {
                 $oldStmt->execute([$id]);
                 $oldRoomId = filter_var($oldStmt->fetchColumn(), FILTER_VALIDATE_INT);
                 $stmt = $pdo->prepare('UPDATE bookings SET room_id=?, full_name=?, email=?, phone=?, guests=?, check_in=?, check_out=?, room_type=?, special_requests=?, status=?, room_total=?, services_total=?, grand_total=? WHERE id=?');
-                $stmt->execute([$roomId, $fullName, $email, $phone, $guests, $checkIn, $checkOut, $roomType, $specialRequests, $status, $roomTotal, $servicesTotal, $grandTotal, $id]);
+                $stmt->execute([
+                    $roomId,
+                    encryptSensitiveValue($fullName),
+                    encryptSensitiveValue($email),
+                    encryptSensitiveValue($phone),
+                    $guests,
+                    $checkIn,
+                    $checkOut,
+                    $roomType,
+                    encryptNullableSensitiveValue(
+                        $specialRequests !== '' ? $specialRequests : null
+                    ),
+                    $status,
+                    $roomTotal,
+                    $servicesTotal,
+                    $grandTotal,
+                    $id,
+                ]);
                 if ($status === 'cancelled' || $status === 'completed') {
                     syncRoomAvailability($pdo, (int) $roomId);
                 } else {
@@ -213,18 +247,54 @@ try {
                         throw new InvalidArgumentException('Password must be at least 12 characters.');
                     }
                     $hash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
-                    $stmt = $pdo->prepare('INSERT INTO users (full_name, email, phone, password_hash, role, is_verified) VALUES (?, ?, ?, ?, ?, ?)');
-                    $stmt->execute([$fullName, $email, $phone, $hash, $role, $isVerified]);
+                    $stmt = $pdo->prepare(
+                        'INSERT INTO users (full_name, email, email_hash, phone, password_hash, role, is_verified)
+                         VALUES (?, ?, ?, ?, ?, ?, ?)'
+                    );
+                    $stmt->execute([
+                        encryptSensitiveValue($fullName),
+                        encryptSensitiveValue($email),
+                        emailLookupHash($email),
+                        encryptSensitiveValue($phone),
+                        $hash,
+                        $role,
+                        $isVerified,
+                    ]);
                 } elseif ($password !== '') {
                     if (strlen($password) < 12) {
                         throw new InvalidArgumentException('Password must be at least 12 characters.');
                     }
                     $hash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
-                    $stmt = $pdo->prepare('UPDATE users SET full_name=?, email=?, phone=?, password_hash=?, role=?, is_verified=? WHERE id=?');
-                    $stmt->execute([$fullName, $email, $phone, $hash, $role, $isVerified, $id]);
+                    $stmt = $pdo->prepare(
+                        'UPDATE users
+                         SET full_name=?, email=?, email_hash=?, phone=?, password_hash=?, role=?, is_verified=?
+                         WHERE id=?'
+                    );
+                    $stmt->execute([
+                        encryptSensitiveValue($fullName),
+                        encryptSensitiveValue($email),
+                        emailLookupHash($email),
+                        encryptSensitiveValue($phone),
+                        $hash,
+                        $role,
+                        $isVerified,
+                        $id,
+                    ]);
                 } else {
-                    $stmt = $pdo->prepare('UPDATE users SET full_name=?, email=?, phone=?, role=?, is_verified=? WHERE id=?');
-                    $stmt->execute([$fullName, $email, $phone, $role, $isVerified, $id]);
+                    $stmt = $pdo->prepare(
+                        'UPDATE users
+                         SET full_name=?, email=?, email_hash=?, phone=?, role=?, is_verified=?
+                         WHERE id=?'
+                    );
+                    $stmt->execute([
+                        encryptSensitiveValue($fullName),
+                        encryptSensitiveValue($email),
+                        emailLookupHash($email),
+                        encryptSensitiveValue($phone),
+                        $role,
+                        $isVerified,
+                        $id,
+                    ]);
                 }
             } elseif ($entity === 'admin') {
                 $username = strtolower(trim((string) ($_POST['username'] ?? '')));
@@ -243,18 +313,48 @@ try {
                         throw new InvalidArgumentException('Password must be at least 12 characters.');
                     }
                     $hash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
-                    $stmt = $pdo->prepare('INSERT INTO admins (username, email, password_hash, role) VALUES (?, ?, ?, ?)');
-                    $stmt->execute([$username, $email, $hash, $role]);
+                    $stmt = $pdo->prepare(
+                        'INSERT INTO admins (username, email, email_hash, password_hash, role)
+                         VALUES (?, ?, ?, ?, ?)'
+                    );
+                    $stmt->execute([
+                        $username,
+                        encryptSensitiveValue($email),
+                        emailLookupHash($email),
+                        $hash,
+                        $role,
+                    ]);
                 } elseif ($password !== '') {
                     if (strlen($password) < 12) {
                         throw new InvalidArgumentException('Password must be at least 12 characters.');
                     }
                     $hash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
-                    $stmt = $pdo->prepare('UPDATE admins SET username=?, email=?, password_hash=?, role=? WHERE id=?');
-                    $stmt->execute([$username, $email, $hash, $role, $id]);
+                    $stmt = $pdo->prepare(
+                        'UPDATE admins
+                         SET username=?, email=?, email_hash=?, password_hash=?, role=?
+                         WHERE id=?'
+                    );
+                    $stmt->execute([
+                        $username,
+                        encryptSensitiveValue($email),
+                        emailLookupHash($email),
+                        $hash,
+                        $role,
+                        $id,
+                    ]);
                 } else {
-                    $stmt = $pdo->prepare('UPDATE admins SET username=?, email=?, role=? WHERE id=?');
-                    $stmt->execute([$username, $email, $role, $id]);
+                    $stmt = $pdo->prepare(
+                        'UPDATE admins
+                         SET username=?, email=?, email_hash=?, role=?
+                         WHERE id=?'
+                    );
+                    $stmt->execute([
+                        $username,
+                        encryptSensitiveValue($email),
+                        emailLookupHash($email),
+                        $role,
+                        $id,
+                    ]);
                 }
                 if ($action === 'update' && $id === (int) $_SESSION['admin_id']) {
                     $_SESSION['admin_email'] = $email;
@@ -284,10 +384,28 @@ try {
         exit;
     }
 
-    $bookings = $pdo->query('SELECT * FROM bookings ORDER BY created_at DESC, id DESC')->fetchAll();
-    $users = $pdo->query('SELECT id, full_name, email, phone, role, is_verified, created_at FROM users ORDER BY id DESC')->fetchAll();
+    $bookings = decryptSensitiveRows(
+        $pdo->query('SELECT * FROM bookings ORDER BY created_at DESC, id DESC')->fetchAll(),
+        [
+            'full_name' => false,
+            'email' => false,
+            'phone' => false,
+            'special_requests' => true,
+        ]
+    );
+    $users = decryptSensitiveRows(
+        $pdo->query('SELECT id, full_name, email, phone, role, is_verified, created_at FROM users ORDER BY id DESC')->fetchAll(),
+        [
+            'full_name' => false,
+            'email' => false,
+            'phone' => false,
+        ]
+    );
     $rooms = $pdo->query('SELECT * FROM rooms ORDER BY CAST(room_number AS UNSIGNED), room_number')->fetchAll();
-    $admins = $pdo->query('SELECT id, username, email, role, created_at, updated_at FROM admins ORDER BY id')->fetchAll();
+    $admins = decryptSensitiveRows(
+        $pdo->query('SELECT id, username, email, role, created_at, updated_at FROM admins ORDER BY id')->fetchAll(),
+        ['email' => false]
+    );
     $staff = $pdo->query('SELECT staff_id, name, department, duty_roles, created_at, updated_at FROM staff ORDER BY name')->fetchAll();
 } catch (InvalidArgumentException $exception) {
     if (isset($pdo) && $pdo->inTransaction()) {

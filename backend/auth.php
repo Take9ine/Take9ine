@@ -114,9 +114,9 @@ if ($action === 'request_password_reset') {
 
     try {
         $userStmt = $pdo->prepare(
-            'SELECT id FROM users WHERE email = ? LIMIT 1'
+            'SELECT id FROM users WHERE email_hash = ? LIMIT 1'
         );
-        $userStmt->execute([$email]);
+        $userStmt->execute([emailLookupHash($email)]);
         $userId = $userStmt->fetchColumn();
 
         if ($userId === false) {
@@ -227,6 +227,15 @@ if ($action === 'request_password_reset') {
             'status' => 'error',
             'message' => 'Password reset is temporarily unavailable.'
         ]);
+    } catch (RuntimeException $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Password reset encryption error: ' . $exception->getMessage());
+        respondAuthJson(500, [
+            'status' => 'error',
+            'message' => 'Password reset is temporarily unavailable.'
+        ]);
     }
 }
 
@@ -258,8 +267,8 @@ if ($action === 'reset_password') {
     }
 
     try {
-        $userStmt = $pdo->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
-        $userStmt->execute([$email]);
+        $userStmt = $pdo->prepare('SELECT id FROM users WHERE email_hash = ? LIMIT 1');
+        $userStmt->execute([emailLookupHash($email)]);
         $userId = $userStmt->fetchColumn();
 
         if ($userId === false) {
@@ -369,6 +378,15 @@ if ($action === 'reset_password') {
             'status' => 'error',
             'message' => 'Password reset is temporarily unavailable.'
         ]);
+    } catch (RuntimeException $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Password reset encryption error: ' . $exception->getMessage());
+        respondAuthJson(500, [
+            'status' => 'error',
+            'message' => 'Password reset is temporarily unavailable.'
+        ]);
     }
 }
 
@@ -398,11 +416,19 @@ if ($action === 'register') {
         ]);
     }
 
-    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-    $stmt = $pdo->prepare("INSERT INTO users (full_name, email, phone, password_hash) VALUES (?, ?, ?, ?)");
-
     try {
-        $stmt->execute([$fullName, $email, $phone, $passwordHash]);
+        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+        $stmt = $pdo->prepare(
+            "INSERT INTO users (full_name, email, email_hash, phone, password_hash)
+             VALUES (?, ?, ?, ?, ?)"
+        );
+        $stmt->execute([
+            encryptSensitiveValue($fullName),
+            encryptSensitiveValue($email),
+            emailLookupHash($email),
+            encryptSensitiveValue($phone),
+            $passwordHash,
+        ]);
     } catch (PDOException $e) {
         if ($e->getCode() === '23000' && (int) ($e->errorInfo[1] ?? 0) === 1062) {
             respondAuthJson(409, [
@@ -412,6 +438,12 @@ if ($action === 'register') {
         }
 
         error_log('Account creation failed: ' . $e->getMessage());
+        respondAuthJson(500, [
+            'status' => 'error',
+            'message' => 'An account could not be created.'
+        ]);
+    } catch (RuntimeException $e) {
+        error_log('Account encryption failed: ' . $e->getMessage());
         respondAuthJson(500, [
             'status' => 'error',
             'message' => 'An account could not be created.'
@@ -436,8 +468,23 @@ if ($action === 'login') {
         ]);
     }
 
-    $stmt = $pdo->prepare("SELECT id, full_name, password_hash FROM users WHERE email = ? LIMIT 1");
-    $stmt->execute([$email]);
+    try {
+        $emailHash = emailLookupHash($email);
+    } catch (RuntimeException $exception) {
+        error_log('Login encryption error: ' . $exception->getMessage());
+        respondAuthJson(500, [
+            'status' => 'error',
+            'message' => 'Sign-in is temporarily unavailable.'
+        ]);
+    }
+
+    $stmt = $pdo->prepare(
+        "SELECT id, full_name, password_hash
+         FROM users
+         WHERE email_hash = ?
+         LIMIT 1"
+    );
+    $stmt->execute([$emailHash]);
     $userRow = $stmt->fetch();
 
     if (!$userRow || !password_verify($password, $userRow['password_hash'])) {
@@ -447,10 +494,20 @@ if ($action === 'login') {
         ]);
     }
 
+    try {
+        $fullName = decryptSensitiveValue((string) $userRow['full_name']);
+    } catch (RuntimeException $exception) {
+        error_log('User name decryption failed: ' . $exception->getMessage());
+        respondAuthJson(500, [
+            'status' => 'error',
+            'message' => 'Sign-in is temporarily unavailable.'
+        ]);
+    }
+
     startAuthSession();
     session_regenerate_id(true);
     $_SESSION['user_id'] = $userRow['id'];
-    $_SESSION['user_name'] = $userRow['full_name'];
+    $_SESSION['user_name'] = $fullName;
 
     respondAuthJson(200, [
         'status' => 'success',

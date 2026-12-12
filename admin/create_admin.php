@@ -24,13 +24,17 @@ if (
 
 try {
     $pdo = appDatabase();
+    $emailHash = emailLookupHash($email);
+    $encryptedEmail = encryptSensitiveValue($email);
 } catch (RuntimeException $exception) {
-    fwrite(STDERR, "Could not connect to the configured database: " . $exception->getMessage() . "\n");
+    fwrite(STDERR, "Could not prepare the admin account: " . $exception->getMessage() . "\n");
     exit(1);
 }
 
-$stmt = $pdo->prepare('SELECT id FROM admins WHERE username = ? OR email = ? LIMIT 1');
-$stmt->execute([$username, $email]);
+$stmt = $pdo->prepare(
+    'SELECT id FROM admins WHERE username = ? OR email_hash = ? LIMIT 1'
+);
+$stmt->execute([$username, $emailHash]);
 if ($stmt->fetchColumn() !== false) {
     fwrite(STDERR, "That username or email already exists. No account was changed.\n");
     exit(1);
@@ -38,9 +42,14 @@ if ($stmt->fetchColumn() !== false) {
 
 $passwordHash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
 $stmt = $pdo->prepare(
-    "INSERT INTO admins (username, email, password_hash, role)
-     VALUES (?, ?, ?, 'admin')"
+    "INSERT INTO admins (username, email, email_hash, password_hash, role)
+     VALUES (?, ?, ?, ?, 'admin')"
 );
-$stmt->execute([$username, $email, $passwordHash]);
+$stmt->execute([
+    $username,
+    $encryptedEmail,
+    $emailHash,
+    $passwordHash,
+]);
 
 fwrite(STDOUT, "Admin account created for {$email}.\n");
