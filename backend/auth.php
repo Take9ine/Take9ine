@@ -1,6 +1,7 @@
 <?php
 require_once dirname(__DIR__) . '/config/bootstrap.php';
 require_once __DIR__ . '/referral_service.php';
+require_once __DIR__ . '/email_templates.php';
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store, private');
@@ -100,6 +101,7 @@ if ($action === 'request_password_reset') {
         trim((string) getenv('GMAIL_CLIENT_ID')) === '' ||
         trim((string) getenv('GMAIL_CLIENT_SECRET')) === '' ||
         trim((string) getenv('GMAIL_REFRESH_TOKEN')) === '' ||
+        trim((string) getenv('GMAIL_SENDER_EMAIL')) === '' ||
         !function_exists('curl_init')
     ) {
         error_log('Password reset email delivery is not configured.');
@@ -194,22 +196,13 @@ if ($action === 'request_password_reset') {
         $pdo->commit();
 
         require_once __DIR__ . '/gmail_api.php';
-        $textBody =
-            "Your T@ke9ine password reset code is {$resetCode}.\n\n" .
-            "This code expires in 10 minutes. If you did not request a password " .
-            "reset, you can ignore this message.";
-        $htmlBody =
-            '<p>Your T@ke9ine password reset code is:</p>' .
-            '<p style="font-size:24px;font-weight:bold;letter-spacing:4px">' .
-            $resetCode .
-            '</p><p>This code expires in 10 minutes. If you did not request a ' .
-            'password reset, you can ignore this message.</p>';
+        $emailTemplate = buildPasswordResetEmail($resetCode);
 
         if (!sendGmailApiMessage(
             $email,
-            'T@ke9ine password reset code',
-            $htmlBody,
-            $textBody
+            $emailTemplate['subject'],
+            $emailTemplate['html_body'],
+            $emailTemplate['text_body']
         )) {
             error_log('Password reset code delivery failed.');
         }
@@ -472,6 +465,17 @@ if ($action === 'register') {
             'status' => 'error',
             'message' => 'An account could not be created.'
         ]);
+    }
+
+    require_once __DIR__ . '/gmail_api.php';
+    $welcomeEmail = buildWelcomeEmail($fullName);
+    if (!sendGmailApiMessage(
+        $email,
+        $welcomeEmail['subject'],
+        $welcomeEmail['html_body'],
+        $welcomeEmail['text_body']
+    )) {
+        error_log('Welcome email delivery failed for a newly registered account.');
     }
 
     respondAuthJson(201, [

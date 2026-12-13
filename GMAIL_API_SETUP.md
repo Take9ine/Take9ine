@@ -1,8 +1,8 @@
-# Gmail API password reset setup
+# Gmail API email setup
 
-Customer password-reset codes are sent through the Gmail API. Configure these
-values in the private project `.env` for local work or as protected server
-environment variables for hosting:
+Password-reset codes and new-account welcome messages are sent through the
+Gmail API. Configure these values in the private project `.env` for local work
+or as protected server environment variables for hosting:
 
 - `GMAIL_SENDER_EMAIL` (the authorized sender mailbox)
 - `GMAIL_CLIENT_ID`
@@ -41,6 +41,9 @@ are limited to five failed attempts, and can be requested once per minute per
 account. Reset requests use the same response for registered and unregistered
 email addresses. A successful reset updates the user password hash and
 invalidates that user's outstanding reset codes.
+
+New accounts receive a welcome email after registration is committed. Delivery
+failure is logged but does not roll back the account or prevent sign-in.
 
 For example, Apache can pass these values to PHP from its server configuration
 (replace the placeholders with credentials from the Google Cloud project):

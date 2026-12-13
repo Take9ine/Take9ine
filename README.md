@@ -31,11 +31,11 @@ rules, and security headers to work. Serve the site over HTTPS with a valid TLS
 certificate at the web server or hosting proxy. The HSTS header is only honored
 by browsers over HTTPS; the application does not issue or manage certificates.
 
-Password-reset email requires Gmail OAuth credentials. Add
+Password-reset and welcome emails require Gmail OAuth credentials. Add
 `GMAIL_SENDER_EMAIL`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, and
 `GMAIL_REFRESH_TOKEN` to the private `.env` file after following
-[GMAIL_API_SETUP.md](GMAIL_API_SETUP.md). Password-reset email remains disabled
-until valid OAuth credentials are supplied.
+[GMAIL_API_SETUP.md](GMAIL_API_SETUP.md). Email delivery remains disabled until
+valid OAuth credentials are supplied.
 
 To create the first administrator, set `ADMIN_USERNAME`, `ADMIN_EMAIL`, and
 `ADMIN_PASSWORD` in the private `.env`, then run `php create_admin.php` from the
