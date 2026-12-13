@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__) . '/config/bootstrap.php';
+require_once __DIR__ . '/referral_service.php';
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store, private');
@@ -396,6 +397,7 @@ if ($action === 'register') {
     $email = authPostEmail('email');
     $phoneInput = authPostString('phone');
     $password = authPostString('password');
+    $referralCode = authPostString('referral_code') ?? '';
     $fullName = $fullNameInput !== null ? trim($fullNameInput) : '';
     $phone = $phoneInput !== null ? trim($phoneInput) : '';
 
@@ -417,6 +419,7 @@ if ($action === 'register') {
     }
 
     try {
+        $pdo->beginTransaction();
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
         $stmt = $pdo->prepare(
             "INSERT INTO users (full_name, email, email_hash, phone, password_hash)
@@ -429,7 +432,25 @@ if ($action === 'register') {
             encryptSensitiveValue($phone),
             $passwordHash,
         ]);
+
+        $newUserId = (int) $pdo->lastInsertId();
+        ensureReferralCode($pdo, $newUserId);
+
+        $referrerUserId = findReferrerByCode($pdo, $referralCode);
+        if ($referrerUserId !== null && $referrerUserId !== $newUserId) {
+            createRegistrationReferralRewards(
+                $pdo,
+                $referrerUserId,
+                $newUserId,
+                $referralCode
+            );
+        }
+
+        $pdo->commit();
     } catch (PDOException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         if ($e->getCode() === '23000' && (int) ($e->errorInfo[1] ?? 0) === 1062) {
             respondAuthJson(409, [
                 'status' => 'error',
@@ -443,6 +464,9 @@ if ($action === 'register') {
             'message' => 'An account could not be created.'
         ]);
     } catch (RuntimeException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         error_log('Account encryption failed: ' . $e->getMessage());
         respondAuthJson(500, [
             'status' => 'error',

@@ -14,6 +14,14 @@ $approvedReviews = [];
 $isVerified = false;
 $flashMessage = '';
 $flashType = 'success';
+$requestedRating = filter_var(
+    $_GET['rating'] ?? null,
+    FILTER_VALIDATE_INT,
+    ['options' => ['min_range' => 1, 'max_range' => 5]]
+);
+if ($requestedRating === false) {
+    $requestedRating = null;
+}
 
 function escapeReviewHtml(string $value): string
 {
@@ -94,7 +102,7 @@ try {
         $pdo->prepare(
             'INSERT INTO reviews
              (booking_id, room_id, user_id, rating, comment, status)
-             VALUES (?, ?, ?, ?, ?, \'pending\')'
+             VALUES (?, ?, ?, ?, ?, \'approved\')'
         )->execute([
             $bookingId,
             (int) $booking['room_id'],
@@ -104,7 +112,7 @@ try {
         ]);
         $pdo->commit();
 
-        $flashMessage = 'Your review was submitted and is awaiting approval.';
+        $flashMessage = 'Your review was submitted and published.';
         $flashType = 'success';
     }
 
@@ -189,7 +197,7 @@ try {
             <a href="booking.php" class="nav-link">Book a Room</a>
             <a href="reviews.php" class="nav-link active" aria-current="page">Reviews</a>
             <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark mode">
-                <i class="fa-solid fa-moon" aria-hidden="true"></i>
+                <span class="theme-icon" aria-hidden="true">☾</span>
             </button>
         </nav>
     </div>
@@ -198,7 +206,7 @@ try {
     <section class="reviews-heading">
         <p class="section-eyebrow">Verified guest feedback</p>
         <h1>Share your stay</h1>
-        <p>Verified guests can review a completed booking. New reviews are checked before publication.</p>
+        <p>Verified guests can review a completed booking. Approved reviews are published immediately.</p>
     </section>
 
     <?php if ($flashMessage !== ''): ?>
@@ -227,11 +235,11 @@ try {
                 </label>
                 <label>Rating
                     <select name="rating" required>
-                        <option value="5">5 - Excellent</option>
-                        <option value="4">4 - Very good</option>
-                        <option value="3">3 - Good</option>
-                        <option value="2">2 - Fair</option>
-                        <option value="1">1 - Poor</option>
+                        <option value="5" <?= $requestedRating === 5 ? 'selected' : '' ?>>5 - Excellent</option>
+                        <option value="4" <?= $requestedRating === 4 ? 'selected' : '' ?>>4 - Very good</option>
+                        <option value="3" <?= $requestedRating === 3 ? 'selected' : '' ?>>3 - Good</option>
+                        <option value="2" <?= $requestedRating === 2 ? 'selected' : '' ?>>2 - Fair</option>
+                        <option value="1" <?= $requestedRating === 1 ? 'selected' : '' ?>>1 - Poor</option>
                     </select>
                 </label>
                 <label class="wide">Feedback<textarea name="comment" maxlength="1000" rows="5" required></textarea></label>

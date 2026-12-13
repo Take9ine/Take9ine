@@ -101,6 +101,10 @@
                     Reviews
                 </a>
 
+                <a href="referrals.php" class="nav-link">
+                    Referrals
+                </a>
+
                 <a href="booking.php" class="nav-link nav-booking">
                     Book a Room?
                 </a>
@@ -617,6 +621,61 @@
 
     </main>
 
+    <!-- ================= RATE US PROMPT ================= -->
+    <button
+        type="button"
+        class="rate-us-trigger"
+        id="rate-us-trigger"
+        aria-haspopup="dialog"
+        aria-controls="rate-us-dialog"
+    >
+        <i class="fa-solid fa-star" aria-hidden="true"></i>
+        Rate us
+    </button>
+
+    <dialog class="rate-us-dialog" id="rate-us-dialog" aria-labelledby="rate-us-title">
+        <form method="dialog" class="rate-us-panel" id="rate-us-form">
+            <button
+                type="button"
+                class="rate-us-close"
+                id="rate-us-close"
+                aria-label="Close rating prompt"
+            >
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+
+            <span class="rate-us-icon" aria-hidden="true">
+                <i class="fa-solid fa-star"></i>
+            </span>
+            <p class="rate-us-eyebrow">YOUR EXPERIENCE MATTERS</p>
+            <h2 id="rate-us-title">How was your stay?</h2>
+            <p class="rate-us-description">Choose a rating from 1 to 5 stars.</p>
+
+            <div class="rate-us-stars" role="radiogroup" aria-label="Rate your experience from 1 to 5 stars">
+                <?php for ($star = 1; $star <= 5; $star++): ?>
+                    <button
+                        type="button"
+                        class="rate-us-star"
+                        data-rating="<?= $star ?>"
+                        role="radio"
+                        aria-checked="false"
+                        aria-label="<?= $star ?> <?= $star === 1 ? 'star' : 'stars' ?>"
+                    >
+                        <i class="fa-solid fa-star" aria-hidden="true"></i>
+                    </button>
+                <?php endfor; ?>
+            </div>
+
+            <p class="rate-us-selection" id="rate-us-selection" aria-live="polite">
+                Select a rating
+            </p>
+
+            <button type="submit" class="btn btn-primary rate-us-submit" id="rate-us-submit" disabled>
+                Continue to review
+                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+            </button>
+        </form>
+    </dialog>
 
     <!-- ================= T@ke9ine FOOTER ================= -->
     <footer class="site-footer" id="site-footer">

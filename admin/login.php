@@ -23,10 +23,14 @@ if (
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Sign In | T@ke9ine</title>
     <link rel="stylesheet" href="css/styling.css">
+    <script src="js/global.js" defer></script>
 </head>
 <body>
     <main class="auth-wrapper">
         <section class="auth-card" aria-labelledby="admin-title">
+            <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark mode" aria-pressed="false">
+                <span class="theme-icon" aria-hidden="true">☾</span>
+            </button>
             <header class="auth-header">
                 <h2 id="admin-title">T@ke9ine</h2>
                 <p>Administrator sign in</p>

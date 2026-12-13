@@ -23,6 +23,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/auth_guard.php';
 require_once dirname(__DIR__) . '/config/bootstrap.php';
 require_once __DIR__ . '/promotion_service.php';
+require_once __DIR__ . '/referral_service.php';
 
 /*
 |--------------------------------------------------------------------------
@@ -180,16 +181,17 @@ function showBookingNotice(string $title, string $message, int $statusCode): voi
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title><?= escapeHtml($title) ?> | T@ke9ine</title>
         <link rel="stylesheet" href="css/global.css">
+        <script src="js/global.js" defer></script>
         <style>
             .notice-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, 0.68); }
-            .notice-card { width: min(92vw, 520px); padding: 28px 32px 32px; border: 1px solid #bfdbfe; border-top: 5px solid #2563eb; border-radius: 16px; background: #fff; box-shadow: 0 24px 60px rgba(23, 32, 51, 0.28); text-align: center; }
-            .notice-logo { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 18px; color: #1d4ed8; font-size: 1rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
-            .notice-logo svg { width: 38px; height: 38px; padding: 7px; border: 1px solid #bfdbfe; border-radius: 50%; background: #eff6ff; fill: none; stroke: #2563eb; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-            .notice-card h1 { margin: 0 0 10px; color: #1e3a8a; }
-            .notice-card p { line-height: 1.8; color: #475569; }
+            .notice-card { width: min(92vw, 520px); padding: 28px 32px 32px; border: 1px solid var(--border); border-top: 5px solid var(--primary); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-md); text-align: center; }
+            .notice-logo { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 18px; color: var(--primary-dark); font-size: 1rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+            .notice-logo svg { width: 38px; height: 38px; padding: 7px; border: 1px solid var(--border); border-radius: 50%; background: var(--primary-light); fill: none; stroke: var(--primary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+            .notice-card h1 { margin: 0 0 10px; color: var(--text); }
+            .notice-card p { line-height: 1.8; color: var(--text-muted); }
             .notice-actions { display: flex; justify-content: center; gap: 10px; margin-top: 20px; }
-            .notice-button { display: inline-block; padding: 13px 22px; border-radius: 8px; background: #2563eb; color: #fff; font-weight: 700; text-decoration: none; transition: background-color 0.25s ease; }
-            .notice-button:hover { background: #1d4ed8; }
+            .notice-button { display: inline-block; padding: 13px 22px; border-radius: 8px; background: var(--primary); color: #fff; font-weight: 700; text-decoration: none; transition: background-color 0.25s ease; }
+            .notice-button:hover { background: var(--primary-dark); }
         </style>
     </head>
     <body>
@@ -394,6 +396,7 @@ if (!empty($errors)) {
         <title>Booking Errors | T@ke9ine</title>
 
         <link rel="stylesheet" href="css/global.css">
+        <script src="js/global.js" defer></script>
 
         <style>
             .result-container {
@@ -403,16 +406,16 @@ if (!empty($errors)) {
 
             .result-card {
                 padding: 28px 35px 35px;
-                border: 1px solid #bfdbfe;
-                border-top: 5px solid #2563eb;
+                border: 1px solid var(--border);
+                border-top: 5px solid var(--primary);
                 border-radius: 16px;
-                background: #fff;
-                box-shadow: 0 12px 35px rgba(30, 35, 45, 0.07);
+                background: var(--surface);
+                box-shadow: var(--shadow-md);
                 text-align: center;
             }
 
             .result-card h1 {
-                color: #1e3a8a;
+                color: var(--text);
                 margin: 0 0 10px;
             }
 
@@ -422,7 +425,7 @@ if (!empty($errors)) {
                 justify-content: center;
                 gap: 10px;
                 margin-bottom: 18px;
-                color: #1d4ed8;
+                color: var(--primary-dark);
                 font-size: 1rem;
                 font-weight: 800;
                 letter-spacing: 0.04em;
@@ -433,11 +436,11 @@ if (!empty($errors)) {
                 width: 38px;
                 height: 38px;
                 padding: 7px;
-                border: 1px solid #bfdbfe;
+                border: 1px solid var(--border);
                 border-radius: 50%;
-                background: #eff6ff;
+                background: var(--primary-light);
                 fill: none;
-                stroke: #2563eb;
+                stroke: var(--primary);
                 stroke-width: 2;
                 stroke-linecap: round;
                 stroke-linejoin: round;
@@ -446,7 +449,7 @@ if (!empty($errors)) {
             .result-card p,
             .result-card li {
                 line-height: 1.8;
-                color: #475569;
+                color: var(--text-muted);
             }
 
             .result-card li {
@@ -458,7 +461,7 @@ if (!empty($errors)) {
                 margin-top: 15px;
                 padding: 13px 22px;
                 border-radius: 8px;
-                background: #2563eb;
+                background: var(--primary);
                 color: white;
                 text-decoration: none;
                 font-weight: 700;
@@ -466,7 +469,7 @@ if (!empty($errors)) {
             }
 
             .result-button:hover {
-                background: #1d4ed8;
+                background: var(--primary-dark);
             }
 
             @media (max-width: 480px) {
@@ -751,11 +754,19 @@ try {
              SET times_used = times_used + 1
              WHERE discount_code_id = ?'
         )->execute([$discountCodeId]);
+
+        $pdo->prepare(
+            'UPDATE referral_rewards
+             SET status = ?
+             WHERE discount_code_id = ?'
+        )->execute(['claimed', $discountCodeId]);
     }
 
     $pdo->prepare(
         'UPDATE rooms SET status = \'booked\' WHERE room_id = ?'
     )->execute([$roomId]);
+
+    createBookingReferralRewards($pdo, $userId);
 
     $pdo->commit();
 } catch (InvalidArgumentException $e) {
@@ -848,6 +859,7 @@ if ($laundry) {
     <title>Booking Summary | T@ke9ine</title>
 
     <link rel="stylesheet" href="css/global.css">
+    <script src="js/global.js" defer></script>
 
     <link
         rel="preconnect"
@@ -874,6 +886,23 @@ if ($laundry) {
             --confirmation-text: #292b32;
             --confirmation-muted: #777b83;
             --confirmation-border: #dbe3ef;
+            --confirmation-notice-background: #eff6ff;
+            --confirmation-notice-text: #1e3a8a;
+        }
+
+        html[data-theme="dark"],
+        html.dark-mode,
+        body.dark-mode,
+        body[data-theme="dark"] {
+            --confirmation-primary: #c79a53;
+            --confirmation-primary-dark: #e0b66f;
+            --confirmation-background: #171a20;
+            --confirmation-card: #22262e;
+            --confirmation-text: #f0eee9;
+            --confirmation-muted: #b1b3bb;
+            --confirmation-border: #3a3e47;
+            --confirmation-notice-background: #3b3327;
+            --confirmation-notice-text: #f0eee9;
         }
 
         body {
@@ -1026,8 +1055,8 @@ if ($laundry) {
             padding: 16px;
             border-left: 4px solid var(--confirmation-primary);
             border-radius: 6px;
-            background: #eff6ff;
-            color: #1e3a8a;
+            background: var(--confirmation-notice-background);
+            color: var(--confirmation-notice-text);
             font-size: 0.9rem;
             line-height: 1.8;
         }
@@ -1074,7 +1103,7 @@ if ($laundry) {
         }
 
         .confirmation-button.secondary:hover {
-            background: #eff6ff;
+            background: var(--confirmation-notice-background);
         }
 
         @media print {

@@ -11,6 +11,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const alertBox     = document.getElementById('alert-box');
     const subtitle     = document.getElementById('auth-subtitle');
     const loginTransition = document.getElementById('login-transition');
+    const referralCodeInput = document.getElementById('referral-code');
+    const referralCode = new URLSearchParams(window.location.search).get('ref');
+
+    if (
+        referralCodeInput &&
+        referralCode &&
+        /^TAKE9INE-[A-F0-9]{8}$/i.test(referralCode)
+    ) {
+        referralCodeInput.value = referralCode.toUpperCase();
+    }
 
     document.querySelectorAll('.password-toggle').forEach((toggle) => {
         toggle.addEventListener('click', () => {

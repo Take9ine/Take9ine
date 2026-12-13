@@ -5,11 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>T@ke9ine | Guest Portal</title>
     <link rel="stylesheet" href="css/styling.css">
+    <script src="js/global.js" defer></script>
 </head>
 <body>
 
     <div class="auth-wrapper">
         <div class="auth-card">
+            <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark mode" aria-pressed="false">
+                <span class="theme-icon" aria-hidden="true">☾</span>
+            </button>
             <div class="auth-header">
                 <h2>T@ke9ine</h2>
                 <p id="auth-subtitle">Sign in to manage your reservations</p>
@@ -124,6 +128,18 @@
                         <button class="password-toggle" type="button" aria-controls="reg-password" aria-pressed="false">Show</button>
                     </div>
                 </div>
+                <div class="form-group">
+                    <label for="referral-code">Referral code (optional)</label>
+                    <input
+                        type="text"
+                        id="referral-code"
+                        name="referral_code"
+                        placeholder="TAKE9INE-XXXXXXXX"
+                        maxlength="50"
+                        pattern="TAKE9INE-[A-Fa-f0-9]{8}"
+                        autocomplete="off"
+                    >
+                </div>
                 <button type="submit" class="btn-primary">Create Account</button>
                 <p class="switch-text">Already have an account? <a href="#" id="show-login">Log in</a></p>
             </form>
@@ -149,6 +165,6 @@
         </div>
     </div>
 
-    <script src="js/auth.js" defer></script>
+    <script src="js/auth.js?v=2" defer></script>
 </body>
 </html>

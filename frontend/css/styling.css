@@ -1,3 +1,34 @@
+:root {
+    color-scheme: light;
+    --auth-background: #ffffff;
+    --auth-text: #1e293b;
+    --auth-muted: #64748b;
+    --auth-label: #334155;
+    --auth-border: #cbd5e1;
+    --auth-primary: #2563eb;
+    --auth-primary-dark: #1d4ed8;
+    --auth-accent: #d97706;
+    --auth-success-background: #dcfce7;
+    --auth-success-text: #15803d;
+}
+
+html[data-theme="dark"],
+html.dark-mode,
+body.dark-mode,
+body[data-theme="dark"] {
+    color-scheme: dark;
+    --auth-background: #22262e;
+    --auth-text: #f0eee9;
+    --auth-muted: #b1b3bb;
+    --auth-label: #d7dbe2;
+    --auth-border: #3a3e47;
+    --auth-primary: #c79a53;
+    --auth-primary-dark: #e0b66f;
+    --auth-accent: #e0b66f;
+    --auth-success-background: #19382a;
+    --auth-success-text: #8ee1b2;
+}
+
 .auth-wrapper {
     min-height: 100vh;
     display: flex;
@@ -9,7 +40,8 @@
 }
 
 .auth-card {
-    background: #ffffff;
+    position: relative;
+    background: var(--auth-background);
     width: 100%;
     max-width: 420px;
     padding: 2.5rem;
@@ -24,12 +56,12 @@
 
 .auth-header h2 {
     margin: 0;
-    color: #1e293b;
+    color: var(--auth-text);
     font-size: 1.75rem;
 }
 
 .auth-header p {
-    color: #64748b;
+    color: var(--auth-muted);
     font-size: 0.9rem;
     margin-top: 0.35rem;
 }
@@ -42,14 +74,16 @@
     display: block;
     font-size: 0.85rem;
     font-weight: 600;
-    color: #334155;
+    color: var(--auth-label);
     margin-bottom: 0.4rem;
 }
 
 .form-group input {
     width: 100%;
     padding: 0.75rem;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--auth-border);
+    background: var(--auth-background);
+    color: var(--auth-text);
     border-radius: 6px;
     font-size: 0.95rem;
     box-sizing: border-box;
@@ -59,7 +93,7 @@
 .form-group input:focus {
     outline: 3px solid rgba(217, 119, 6, 0.2);
     outline-offset: 2px;
-    border-color: #d97706;
+    border-color: var(--auth-accent);
 }
 
 .password-field {
@@ -78,7 +112,7 @@
     transform: translateY(-50%);
     border: 0;
     background: transparent;
-    color: #1d4ed8;
+    color: var(--auth-primary-dark);
     font: inherit;
     font-size: 0.85rem;
     font-weight: 600;
@@ -95,7 +129,7 @@
     align-items: center;
     gap: 0.65rem;
     margin-bottom: 0;
-    color: #334155;
+    color: var(--auth-label);
     font-size: 0.9rem;
     font-weight: 500;
     cursor: pointer;
@@ -109,13 +143,13 @@
     padding: 0;
     border: 0;
     border-radius: 0;
-    accent-color: #d97706;
+    accent-color: var(--auth-accent);
 }
 
 .btn-primary {
     width: 100%;
     padding: 0.85rem;
-    background-color: #2563eb;
+    background-color: var(--auth-primary);
     color: #ffffff;
     border: none;
     border-radius: 6px;
@@ -126,7 +160,7 @@
 }
 
 .btn-primary:hover {
-    background-color: #1d4ed8;
+    background-color: var(--auth-primary-dark);
 }
 
 .btn-primary:disabled {
@@ -137,12 +171,12 @@
 .switch-text {
     text-align: center;
     font-size: 0.85rem;
-    color: #64748b;
+    color: var(--auth-muted);
     margin-top: 1.25rem;
 }
 
 .switch-text a {
-    color: #d97706;
+    color: var(--auth-accent);
     text-decoration: none;
     font-weight: 600;
 }
@@ -158,7 +192,7 @@
 .alert.error {
     border: 1px solid #bfdbfe;
     border-left: 4px solid #2563eb;
-    background: #ffffff;
+    background: var(--auth-background);
     color: #1e3a8a;
     box-shadow: 0 10px 24px rgba(30, 64, 175, 0.12);
 }
@@ -187,7 +221,30 @@
     stroke-linecap: round;
     stroke-linejoin: round;
 }
-.alert.success { background: #dcfce7; color: #15803d; }
+.alert.success {
+    background: var(--auth-success-background);
+    color: var(--auth-success-text);
+}
+
+.theme-toggle {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    display: inline-flex;
+    width: 38px;
+    height: 38px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--auth-border);
+    border-radius: 8px;
+    background: var(--auth-background);
+    color: var(--auth-text);
+    cursor: pointer;
+}
+
+.theme-toggle:hover {
+    border-color: var(--auth-accent);
+}
 .hidden { display: none !important; }
 
 .login-transition {
