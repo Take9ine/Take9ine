@@ -37,5 +37,8 @@ Thumbs.db
 # Install dependencies with Composer instead of committing generated files
 /vendor/
 
+# Install dependencies with npm instead of committing generated files
+/node_modules/
+
 # Unused local upload
 /file.jpe
