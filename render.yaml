@@ -21,9 +21,15 @@ services:
           name: take9ine-db
           property: port
       - key: DB_NAME
-        value: T@ke9ine
+        fromService:
+          type: pserv
+          name: take9ine-db
+          envVarKey: MYSQL_DATABASE
       - key: DB_USER
-        value: take9ine
+        fromService:
+          type: pserv
+          name: take9ine-db
+          envVarKey: MYSQL_USER
       - key: DB_PASSWORD
         fromService:
           type: pserv

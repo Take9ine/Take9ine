@@ -81,7 +81,8 @@ The root `render.yaml` Blueprint creates:
 
 Before creating the Blueprint in Render, set the private MySQL user and root
 password values requested by Render. The web service receives the database
-host, port, and password automatically from the private service.
+host, port, database name, user, and password automatically from the private
+service.
 
 The database image copies `database/schema.sql` into MySQL's first-start
 initialization directory. On every web-service start, `database/deploy.php`
