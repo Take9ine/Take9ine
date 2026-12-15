@@ -1,0 +1,52 @@
+services:
+  - type: web
+    name: take9ine-web
+    runtime: docker
+    plan: free
+    region: oregon
+    healthCheckPath: /health.php
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_ENCRYPTION_KEY
+        generateValue: true
+      - key: DB_HOST
+        fromService:
+          type: pserv
+          name: take9ine-db
+          property: host
+      - key: DB_PORT
+        fromService:
+          type: pserv
+          name: take9ine-db
+          property: port
+      - key: DB_NAME
+        value: T@ke9ine
+      - key: DB_USER
+        value: take9ine
+      - key: DB_PASSWORD
+        fromService:
+          type: pserv
+          name: take9ine-db
+          envVarKey: MYSQL_PASSWORD
+
+  - type: pserv
+    name: take9ine-db
+    runtime: docker
+    plan: 0.5c-512mb
+    region: oregon
+    dockerfilePath: ./database/Dockerfile
+    dockerContext: .
+    envVars:
+      - key: MYSQL_DATABASE
+        value: T@ke9ine
+      - key: MYSQL_USER
+        value: take9ine
+      - key: MYSQL_PASSWORD
+        sync: false
+      - key: MYSQL_ROOT_PASSWORD
+        sync: false
+    disk:
+      name: mysql-data
+      mountPath: /var/lib/mysql
+      sizeGB: 10
